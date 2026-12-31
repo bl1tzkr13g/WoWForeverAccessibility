@@ -64,6 +64,8 @@ local CONTROLLER_UI_VALUES = {
 	SoftTargetInteractArc = "1",
 	SoftTargetInteractRange = "20",
 	SoftTargetNameplateInteract = "0",
+	SoftTargetIconInteract = "1",
+	SoftTargetIconGameObject = "1",
 }
 
 -- The game lets addons change these only out of combat.
@@ -142,6 +144,13 @@ local function Wanted()
 	if db.reticle then
 		w.SoftTargetNameplateInteract = { "1" }   -- the marker hangs on the nameplate
 		w.SoftTargetInteractArc = { "1" }         -- anywhere in front, not only dead ahead
+		-- Quest boards and other objects have no nameplate, and the game tells addons
+		-- nothing about where they are. Its own icon over them is the only mark there
+		-- is: show it, larger, and also on those that already have a quest "!".
+		w.SoftTargetIconInteract = { "1" }
+		w.SoftTargetIconGameObject = { "1" }
+		w.SoftTargetLowPriorityIcons = { "1" }
+		w.SoftTargetWorldtextSize = { "64", "48" }
 		if not ns.ControllerUI() then   -- the controller UI looks after these itself
 			w.SoftTargetInteract = { "3" }
 			w.SoftTargetInteractRange = { "20" }
@@ -261,6 +270,42 @@ local function UpdateKeys()
 		SetOverrideBindingClick(sink, true, key, "WoWForeverAccessibilityKeySink")
 	end
 	updatingKeys = false
+end
+
+---------------------------------------------------------------------------
+-- X talks, also without the game's controller mode
+---------------------------------------------------------------------------
+
+-- In controller mode the game itself has X talk. Outside it nothing may be set,
+-- so if a controller is there and no key is, X gets the game's interact command.
+local INTERACT = "INTERACTTARGET"
+local xOwner = CreateFrame("Frame")
+local xHeld = false
+
+local function HasController()
+	local ok, ids = pcall(C_GamePad.GetAllDeviceIDs)
+	return ok and type(ids) == "table" and #ids > 0
+end
+
+local function UpdateX()
+	if InCombatLockdown() then return end
+	local want = not ns.ControllerUI() and not GetBindingKey(INTERACT) and HasController()
+	if want == xHeld then return end
+	xHeld = want
+	if want then SetOverrideBinding(xOwner, false, "PAD3", INTERACT) else ClearOverrideBindings(xOwner) end
+end
+
+function ns.InteractKey()
+	if ns.ControllerUI() or xHeld then return "PAD3" end
+	return (GetBindingKey(INTERACT))
+end
+
+-- The game rebuilds its whole interface for controller mode, so it needs a reload.
+-- Only ever on: turned off by a stray press, there would be no Y menu to undo it with.
+function ns.TurnOnControllerMode()
+	if InCombatLockdown() or ns.ControllerUI() then return end
+	C_CVar.SetCVar("InputDeviceInterfaceStyle", tostring(Enum.InputDeviceInterfaceType.Gamepad))
+	C_UI.Reload()
 end
 
 ---------------------------------------------------------------------------
@@ -421,6 +466,7 @@ frame:SetScript("OnUpdate", function(_, elapsed)
 	if slow >= 0.5 then
 		slow = 0
 		HoldSettings()
+		UpdateX()
 	end
 end)
 

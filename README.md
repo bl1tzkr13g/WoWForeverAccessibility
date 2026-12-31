@@ -6,7 +6,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
 - **Marker**: brackets show who you're facing, and X talks to them.
 - **Y button**: more abilities in a fight, and a big menu outside one.
 
-**Status:** version 0.3.1 has passed simulated tests only. It has not been tried in the game yet.
+**Status:** version 0.4.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -16,7 +16,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
    - **With GitHub's Download ZIP:** unzip it into `AddOns` and rename the folder from `WoWForeverAccessibility-main` to `WoWForeverAccessibility`. The game ignores the addon if the name doesn't match.
 4. Check that you have `AddOns\WoWForeverAccessibility\WoWForeverAccessibility.toc`, with no second folder in between.
 5. Start the game. The settings window opens the first time you log in. B closes it.
-6. Turn on Options > Gameplay > Gamepad > Enable Gamepad UI. The Y button needs it.
+6. In that window, choose **Turn on controller mode**. The game reloads. The Y button needs this. It is the same as Options > Gameplay > Gamepad > Enable Gamepad UI.
 
 Settings from the older separate addons aren't carried over.
 
@@ -46,15 +46,18 @@ In the menu, up/down chooses, A opens, B or Y closes, and left/right changes the
 ## Talking to NPCs
 1. Turn or walk until the NPC is in front of you. There is nothing to aim: the game picks someone in front of you, up to 20 yards away.
 2. Corner brackets appear at their head, and their name appears on screen. Grey means walk closer, gold means close enough.
-3. Press the button shown (X). On a keyboard, or buttons that act as keys, first set a key for the game's "Interact With Target" (Options > Controls).
+3. Press the button shown (X). To use a keyboard key instead, set one for the game's "Interact With Target" (Options > Controls).
 
-It works the same for objects and loot. If two NPCs stand together, turn a little until the right name shows. Where the game hides nameplates from addons, such as some dungeons, you get the name without the brackets.
+**Quest boards, mailboxes and other objects** work the same way, but the game doesn't tell addons where objects are on screen, so the brackets can't go around them. Instead, the game's own icon shows large over the object, and the brackets go around an icon beside its name.
+
+If two NPCs stand together, turn a little until the right name shows. Where the game hides nameplates from addons, such as some dungeons, people are shown the way objects are.
 
 To select someone without talking to them, set a key for "Accessibility: select who I'm facing" (Options > Key Bindings > AddOns), or put a macro on your action bar with the text `/click WoWForeverAccessibilitySelect`.
 
 ## Settings
 Open them from the Y menu, with `/access`, from the addon menu at the minimap, or with a key (Options > Key Bindings > AddOns). Up/down chooses, left/right changes, A presses, B closes.
 
+- **Turn on controller mode**: needed for the Y button. To turn it off again, use the game's Options > Gameplay > Gamepad.
 - **Lock camera behind me**: on or off.
 - **Distance**: 3 to 39 yards.
 - **Pitch**: 0 (level) to 45 degrees (looking down). The camera eases to it as you walk.

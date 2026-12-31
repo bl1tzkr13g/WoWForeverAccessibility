@@ -4,13 +4,15 @@
 -- controller's targeting on this client.
 local _, ns = ...
 
-local ROW_HEIGHT, WIDTH = 42, 520
+local ROW_HEIGHT, WIDTH = 40, 520
 local window, rows, selected
 local held, heldFor   -- the D-pad direction held down, and for how long until it repeats
 
 local function Number(value, unit) return ("%g %s"):format(value, unit) end
 
 local ROWS = {
+	{ press = function() ns.TurnOnControllerMode() end,
+		text = function() return ns.ControllerUI() and "Controller mode is on" or "Turn on controller mode" end },
 	{ key = "enabled", label = "Lock camera behind me" },
 	{ key = "distance", label = "Distance", show = function(v) return Number(v, "yards") end },
 	{ key = "pitch", label = "Pitch (changes as you walk)", show = function(v) return Number(v, "degrees") end },
@@ -55,6 +57,8 @@ function ns.RefreshWindow()
 		if data.key then
 			local value = ns.Get(data.key)
 			row.value:SetText(data.show and data.show(value) or (value and "|cff33ff33On|r" or "|cffff5555Off|r"))
+		elseif data.text then
+			row.button:SetText(data.text())
 		end
 	end
 end
@@ -78,7 +82,7 @@ local function MakeRow(index, data)
 	row.highlight:SetColorTexture(1, 0.82, 0, 0.25)
 	local function select() Select(index) end
 	if data.press then
-		MakeButton(row, data.label, 8, WIDTH - 48, function() select() data.press() end)
+		row.button = MakeButton(row, data.label or data.text(), 8, WIDTH - 48, function() select() data.press() end)
 		return row
 	end
 	local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")

@@ -25,13 +25,13 @@ if len(sys.argv) > 1:
     res = pathlib.Path(sys.argv[1]) / "Resources"
     cvars = {c.lower() for c in re.findall(r'\["([^"]+)"\]', (res / "CVars.lua").read_text())}
     api = set(re.findall(r'"([^"]+)"', (res / "GlobalAPI.lua").read_text()))
-    missing = [c for c in seen | {"autoLootDefault"} if c.lower() not in cvars]
+    missing = [c for c in seen | {"autoLootDefault", "InputDeviceInterfaceStyle"} if c.lower() not in cvars]
     assert not missing, missing
     calls = """C_CVar.GetCVar C_CVar.SetCVar C_CVar.SetTempCVar C_CVar.RemoveTempCVar GetBindingAction GetBindingKey GetBindingText
         SetOverrideBindingClick ClearOverrideBindings InCombatLockdown GetCameraZoom CameraZoomIn CameraZoomOut CenterCamera GetPlayerFacing
         C_GamePad.GetDeviceMappedState C_GamePad.GetActiveDeviceID UnitInVehicle ConsoleExec C_Timer.After issecretvalue hooksecurefunc
         C_NamePlate.GetNamePlateForUnit C_NamePlate.GetNamePlates UnitExists UnitName UnitIsUnit UnitIsGameObject UnitIsInInteractRange
-        UnitHasLootInteraction IsKeyDown C_AddOns.IsAddOnLoaded""".split()
+        UnitHasLootInteraction IsKeyDown SetUnitCursorTexture SetOverrideBinding C_GamePad.GetAllDeviceIDs C_UI.Reload C_AddOns.IsAddOnLoaded""".split()
     for c in calls: assert c.split(".")[-1] in code, c
     print(len(seen) + 1, "settings exist in the game; functions missing:", sorted(set(calls) - api))
 if len(sys.argv) > 2:
