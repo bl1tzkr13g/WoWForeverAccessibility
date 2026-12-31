@@ -41,12 +41,12 @@ tick(1) assert(ns.Get("distance") > 18, "holding repeats") up(w, "PADDRIGHT") lo
 down(w, "PAD3") eq(w.propagate, true, "other buttons pass") down(w, "PAD2") eq(w.shown, false, "B closes")
 combat = true slash("") eq(w.shown, false, "not in combat") combat = false slash("") eq(w.shown, true, "opens") fire("PLAYER_REGEN_DISABLED") eq(w.shown, false, "combat closes")
 -- unlock
-slash("off") eq(temp.cameraYawMoveSpeed, nil, "mouse back") eq(temp.GamePadTankTurnSpeed, nil, "stick back") eq(temp.CameraFollowPitchSpeed, "0.5", "controller UI value back") eq(overrides.HOME, nil, "keys back") eq(overrides.MOUSEWHEELUP, nil, "wheel back")
+slash("lock") eq(temp.cameraYawMoveSpeed, nil, "mouse back") eq(temp.GamePadTankTurnSpeed, nil, "stick back") eq(temp.CameraFollowPitchSpeed, "0.5", "controller UI value back") eq(overrides.HOME, nil, "keys back") eq(overrides.MOUSEWHEELUP, nil, "wheel back")
 zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera") or name:find("^SoftTarget"), name) end
 WoWForeverAccessibility_ToggleLock() eq(temp.cameraYawMoveSpeed, "1", "locked again")
 -- reticle: settings, with and without the controller UI, and never the protected ones in combat
 padUI = false tick(0.6) eq(temp.SoftTargetInteract, "3", "on for keys") eq(temp.SoftTargetNameplateInteract, "1", "nameplate") eq(temp.SoftTargetInteractArc, "1", "arc")
-slash("off") eq(temp.SoftTargetInteract, "3", "works unlocked") slash("on")
+slash("lock") eq(temp.SoftTargetInteract, "3", "works unlocked") slash("lock")
 combat = true slash("reticle") eq(temp.SoftTargetInteract, "3", "left alone in combat") eq(temp.SoftTargetNameplateInteract, nil, "released")
 combat = false tick(0.6) eq(temp.SoftTargetInteract, nil, "released after combat")
 padUI = true slash("reticle") eq(temp.SoftTargetInteract, nil, "the controller UI's own") eq(temp.SoftTargetNameplateInteract, "1", "nameplate again")
@@ -79,4 +79,28 @@ combat = true bindings.F = "INTERACTTARGET" tick(0.6) eq(overrides.PAD3, "INTERA
 bindings.F = nil tick(0.6) padUI = true tick(0.6) eq(overrides.PAD3, nil, "controller mode has its own X")
 -- turning controller mode on from the window, and never off
 padUI = false slash("") if not w.shown then slash("") end for _ = 1, 2 do down(w, "PADDUP") end down(w, "PAD1") eq(kept.InputDeviceInterfaceStyle, "1", "mode on") eq(reloads, 1, "reloaded")
-padUI = true down(w, "PAD1") eq(reloads, 1, "already on: nothing") padUI = false combat = true down(w, "PAD1") eq(reloads, 1, "not in combat") combat = false
+eq(ns.ControllerUI(), true, "is on") down(w, "PAD1") eq(reloads, 1, "already on: nothing") padUI = false combat = true down(w, "PAD1") eq(reloads, 1, "not in combat") combat = false
+
+local function rowText() for _, f in ipairs(frames) do if f.data and f.highlight.shown then return f.data.text and f.data.text() or f.data.label end end end
+-- the whole addon off and on: everything the game had comes back
+padUI = true plates, npc = { his }, { name = "Y", token = "nameplate2", near = true } ns.Set("shoulder", 2) zoom = 30 tick(1) eq(saved.autoLootDefault, "1", "auto loot on")
+combat = true slash("off") eq(ns.Get("on"), true, "not in combat") combat = false
+if not w.shown then slash("") end for _ = 1, 40 do down(w, "PADDDOWN") if rowText():find("whole addon off") then break end end
+down(w, "PAD1") eq(ns.Get("on"), true, "asks first") down(w, "PADDUP") down(w, "PADDDOWN") down(w, "PAD1") eq(ns.Get("on"), true, "asks again after moving away")
+down(w, "PAD1") eq(ns.Get("on"), false, "off") eq(reloads, 2, "reload, for controller mode") eq(padUI, false, "controller mode back") eq(saved.autoLootDefault, "0", "auto loot back")
+eq(next(temp), nil, "no setting held") eq(next(overrides), nil, "no key held") eq(console[#console], "ActionCam off", "ActionCam off") eq(zoom, ns.Get("zoomBefore"), "distance back")
+zoom = 9 tick(2) eq(next(temp), nil, "stays off") eq(next(overrides), nil, "stays off") eq(zoom, 9, "free zoom") eq(say.shown, false, "no prompt") eq(saved.autoLootDefault, "0", "stays off")
+down(w, "PAD1") eq(ns.Get("on"), true, "on") eq(padUI, true, "controller mode again") eq(reloads, 3, "reload") eq(saved.autoLootDefault, "1", "auto loot again") eq(temp.cameraYawMoveSpeed, "1", "camera again") eq(ns.Get("zoomBefore"), 9, "new distance noted")
+-- logging out or reloading leaves nothing either, and a ticked addon keeps controller mode
+fire("PLAYER_LOGOUT") eq(saved.autoLootDefault, "0", "logout: auto loot") eq(temp.cameraYawMoveSpeed, nil, "logout: camera") eq(temp.CameraFollowPitchSpeed, "0.5", "logout: the controller UI's own") eq(padUI, true, "logout: mode kept")
+tick(2) eq(temp.cameraYawMoveSpeed, nil, "nothing put back after")
+fire("PLAYER_ENTERING_WORLD") eq(temp.cameraYawMoveSpeed, "1", "next login") eq(saved.autoLootDefault, "1", "next login")
+-- unticked in the AddOns list: controller mode goes too
+addonState = 0 fire("PLAYER_LOGOUT") eq(padUI, false, "unticked: mode back") eq(next(temp), nil, "unticked: nothing held") eq(saved.autoLootDefault, "0", "unticked: auto loot") addonState = 2
+-- auto loot turned off in the game's options is the player's choice
+fire("PLAYER_ENTERING_WORLD") eq(saved.autoLootDefault, "1", "held") saved.autoLootDefault = "0" tick(1) eq(ns.Get("autoLoot"), false, "noticed") tick(1) eq(saved.autoLootDefault, "0", "respected")
+fire("PLAYER_LOGOUT") eq(saved.autoLootDefault, "0", "and kept")
+-- someone who always had it on keeps it
+saved.autoLootDefault = "1" fire("PLAYER_ENTERING_WORLD") ns.Set("autoLoot", true) fire("PLAYER_LOGOUT") eq(saved.autoLootDefault, "1", "was on before")
+-- coming from 0.4.0, which didn't note it
+WoWForeverAccessibilityDB = { seenButtons = true, seenWindow = true } fire("ADDON_LOADED", "WoWForeverAccessibility") fire("PLAYER_ENTERING_WORLD") fire("PLAYER_LOGOUT") eq(saved.autoLootDefault, "0", "0.4.0 left it on")

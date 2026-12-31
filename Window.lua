@@ -4,9 +4,11 @@
 -- controller's targeting on this client.
 local _, ns = ...
 
-local ROW_HEIGHT, WIDTH = 40, 520
+local ROW_HEIGHT, WIDTH = 38, 520
 local window, rows, selected
 local held, heldFor   -- the D-pad direction held down, and for how long until it repeats
+
+local sure = false   -- "Turn the whole addon off" was pressed once
 
 local function Number(value, unit) return ("%g %s"):format(value, unit) end
 
@@ -26,6 +28,20 @@ local ROWS = {
 	{ key = "reticleSize", label = "Marker size", show = function(v) return ("%d"):format(v) end },
 	{ key = "yButton", label = "Y: menu and ability pages" },
 	{ key = "reminder", label = "Show what Y does" },
+	{ key = "autoLoot", label = "Auto Loot" },
+	{ press = function()
+			if ns.Get("on") and not sure then   -- one stray press mustn't strand the player
+				sure = true
+				ns.RefreshWindow()
+				return
+			end
+			sure = false
+			ns.SetOn(not ns.Get("on"))
+		end,
+		text = function()
+			if not ns.Get("on") then return "Turn the addon on" end
+			return sure and "Press again to turn everything off" or "Turn the whole addon off"
+		end },
 	{ label = "Reset to defaults", press = function() ns.Reset() end },
 	{ label = "Close", press = function() window:Hide() end },
 }
@@ -46,7 +62,12 @@ local function Press(row)
 end
 
 local function Select(index)
+	local before = selected
 	selected = (index - 1) % #rows + 1
+	if sure and selected ~= before then
+		sure = false
+		ns.RefreshWindow()
+	end
 	for i, row in ipairs(rows) do row.highlight:SetShown(i == selected) end
 end
 
@@ -157,7 +178,7 @@ local function Build()
 			PAD[held]()
 		end
 	end)
-	window:SetScript("OnHide", function() held = nil end)
+	window:SetScript("OnHide", function() held, sure = nil, false end)
 	-- In combat the game won't let a window hand buttons back, so it closes first.
 	window:RegisterEvent("PLAYER_REGEN_DISABLED")
 	window:SetScript("OnEvent", function() window:Hide() end)

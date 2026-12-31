@@ -7,6 +7,7 @@
 local ADDON, ns = ...
 
 ns.DEFAULTS = {
+	on = true,           -- the whole addon
 	enabled = true,
 	distance = 15,   -- yards
 	pitch = 15,      -- degrees, looking down
@@ -15,6 +16,7 @@ ns.DEFAULTS = {
 	turnSpeed = 1,
 	reticle = true,      -- mark who the character is facing (Reticle.lua)
 	reticleSize = 80,
+	autoLoot = true,     -- the game's Auto Loot: one press of X takes everything
 	yButton = true,      -- Y opens the menu or turns the ability page (Buttons.lua)
 	reminder = true,     -- the text on screen that says what Y does
 }
@@ -34,6 +36,7 @@ ns.Print = Print
 local function IsSecret(v) return issecretvalue ~= nil and issecretvalue(v) end
 
 function ns.Get(key) return db[key] end
+function ns.On(key) return db.on and db[key] end   -- wanted, and the addon isn't switched off
 function ns.Keep(key, value) db[key] = value end   -- saved, but not a setting in the window
 
 function ns.Clamp(key, value)
@@ -75,6 +78,7 @@ function ns.ControllerUI()
 	return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() and true or false
 end
 
+local ready = false   -- the game is up and the settings are loaded
 local applied = {}   -- setting -> the value the game accepted
 local refused = {}   -- setting -> what we asked for, when the game took none of it
 
@@ -140,8 +144,8 @@ local function WantedForCamera()
 end
 
 local function Wanted()
-	local w = db.enabled and WantedForCamera() or {}
-	if db.reticle then
+	local w = ns.On("enabled") and WantedForCamera() or {}
+	if ns.On("reticle") then
 		w.SoftTargetNameplateInteract = { "1" }   -- the marker hangs on the nameplate
 		w.SoftTargetInteractArc = { "1" }         -- anywhere in front, not only dead ahead
 		-- Quest boards and other objects have no nameplate, and the game tells addons
@@ -253,13 +257,13 @@ local function UpdateKeys()
 		return
 	end
 	keysPending = false
-	if db.enabled and next(blockedKeys) and KeysAreCurrent() then return end
+	if ns.On("enabled") and next(blockedKeys) and KeysAreCurrent() then return end
 	updatingKeys = true
 	if next(blockedKeys) then
 		ClearOverrideBindings(sink)
 		wipe(blockedKeys)
 	end
-	if not db.enabled then
+	if not ns.On("enabled") then
 		updatingKeys = false
 		return
 	end
@@ -289,7 +293,7 @@ end
 
 local function UpdateX()
 	if InCombatLockdown() then return end
-	local want = not ns.ControllerUI() and not GetBindingKey(INTERACT) and HasController()
+	local want = db.on and not ns.ControllerUI() and not GetBindingKey(INTERACT) and HasController()
 	if want == xHeld then return end
 	xHeld = want
 	if want then SetOverrideBinding(xOwner, false, "PAD3", INTERACT) else ClearOverrideBindings(xOwner) end
@@ -302,10 +306,44 @@ end
 
 -- The game rebuilds its whole interface for controller mode, so it needs a reload.
 -- Only ever on: turned off by a stray press, there would be no Y menu to undo it with.
+local function SetControllerMode(on)
+	local types = Enum.InputDeviceInterfaceType
+	pcall(C_CVar.SetCVar, "InputDeviceInterfaceStyle", tostring(on and types.Gamepad or types.Mkb))
+end
+
 function ns.TurnOnControllerMode()
 	if InCombatLockdown() or ns.ControllerUI() then return end
-	C_CVar.SetCVar("InputDeviceInterfaceStyle", tostring(Enum.InputDeviceInterfaceType.Gamepad))
+	db.controllerMode = true   -- ours to turn off again
+	SetControllerMode(true)
 	C_UI.Reload()
+end
+
+---------------------------------------------------------------------------
+-- Saved game settings: Auto Loot and controller mode are the only two the addon
+-- changes for good, so it remembers what they were
+---------------------------------------------------------------------------
+
+local function RestoreAutoLoot()
+	if not db.autoLootBefore then return end
+	pcall(C_CVar.SetCVar, "autoLootDefault", db.autoLootBefore)
+	db.autoLootBefore = nil
+end
+
+local function HoldAutoLoot()
+	if not ns.On("autoLoot") then
+		RestoreAutoLoot()
+	elseif not db.autoLootBefore then
+		db.autoLootBefore = ReadCVar("autoLootDefault") or "0"
+		pcall(C_CVar.SetCVar, "autoLootDefault", "1")
+	end
+end
+
+-- Turned off in the game's own options: that's the player's choice, so keep it.
+local function NoticeAutoLoot()
+	if db.autoLootBefore and ReadCVar("autoLootDefault") == "0" then
+		db.autoLootBefore, db.autoLoot = nil, false
+		if ns.RefreshWindow then ns.RefreshWindow() end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -387,15 +425,61 @@ end
 -- On and off
 ---------------------------------------------------------------------------
 
-local ready = false
 
 function ns.Apply()
 	if not ready then return end
 	UpdateKeys()
 	triedFrom, zoomWait = nil, 0
 	wipe(refused)
-	SetActionCam(db.enabled and db.shoulder ~= 0)
+	SetActionCam(ns.On("enabled") and db.shoulder ~= 0)
 	HoldSettings()
+	UpdateX()
+	HoldAutoLoot()
+end
+
+---------------------------------------------------------------------------
+-- The whole addon on and off
+---------------------------------------------------------------------------
+
+-- Off puts every game setting back. Controller mode goes back too if the addon
+-- turned it on, which needs a reload; switching on again brings it back.
+function ns.SetOn(on)
+	if db.on == on then return end
+	if InCombatLockdown() then
+		Print("that has to wait until you're out of combat.")
+		return
+	end
+	if on then
+		db.zoomBefore = GetCameraZoom()
+	end
+	db.on = on
+	local reload = db.controllerMode and ns.ControllerUI() ~= on
+	if reload then SetControllerMode(on) end
+	ns.Apply()
+	if on then
+		if db.enabled then ns.Recenter() end
+	elseif db.enabled and type(db.zoomBefore) == "number" and not IsSecret(db.zoomBefore) then
+		local off = GetCameraZoom() - db.zoomBefore
+		if off > 0 then CameraZoomIn(off) elseif off < 0 then CameraZoomOut(-off) end
+	end
+	Print(on and "on." or "off. Your game settings are back as they were. To turn it on again, type /access on.")
+	if ns.RefreshWindow then ns.RefreshWindow() end
+	if reload then C_UI.Reload() end
+end
+
+-- An addon that has been unticked never runs again, so nothing may be left
+-- behind when the game unloads it: put everything back at every logout and
+-- reload. The next login applies it all again if the addon is still ticked.
+local function PutEverythingBack()
+	ready = false
+	local ok, state = pcall(C_AddOns.GetAddOnEnableState, ADDON, UnitName("player"))
+	if ok and state == 0 and db.on and db.controllerMode then
+		SetControllerMode(false)
+		db.controllerMode = nil
+	end
+	for name in pairs(applied) do Release(name) end
+	SetActionCam(false)
+	RestoreAutoLoot()
 end
 
 function ns.Set(key, value)
@@ -408,7 +492,9 @@ function ns.Set(key, value)
 end
 
 function ns.Reset()
-	for key, value in pairs(ns.DEFAULTS) do db[key] = value end
+	for key, value in pairs(ns.DEFAULTS) do
+		if key ~= "on" then db[key] = value end
+	end
 	ns.Apply()
 	if ns.RefreshWindow then ns.RefreshWindow() end
 end
@@ -423,24 +509,37 @@ local function LoadSettings()
 			db[key] = default
 		end
 	end
+	-- Up to 0.4.0 Auto Loot was switched on without noting what it was. The game's
+	-- own default is off.
+	if db.seenButtons and not db.notesAutoLoot then
+		if ReadCVar("autoLootDefault") == "1" then db.autoLootBefore = "0" else db.autoLoot = false end
+	end
+	db.notesAutoLoot = true
+	if db.zoomBefore == nil then db.zoomBefore = false end
 end
 
 local frame = CreateFrame("Frame")
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS",
-	"GAME_PAD_ACTIVE_CHANGED" }) do
+	"GAME_PAD_ACTIVE_CHANGED", "PLAYER_LOGOUT" }) do
 	frame:RegisterEvent(event)
 end
 
 frame:SetScript("OnEvent", function(_, event, arg)
 	if event == "ADDON_LOADED" then
 		if arg == ADDON then LoadSettings() end
+	elseif event == "PLAYER_LOGOUT" then
+		PutEverythingBack()
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		-- After the game's own controller setup, which runs around now too.
 		C_Timer.After(0.5, function()
 			local first = not ready
 			ready = true
+			if db.zoomBefore == false then
+				local zoom = GetCameraZoom()
+				if not IsSecret(zoom) then db.zoomBefore = zoom end
+			end
 			ns.Apply()
-			if db.enabled then ns.Recenter() end
+			if ns.On("enabled") then ns.Recenter() end
 			if first and not db.seenWindow and ns.ShowWindow and ns.ShowWindow() then db.seenWindow = true end
 		end)
 	elseif event == "GAME_PAD_ACTIVE_CHANGED" then
@@ -455,7 +554,7 @@ frame:SetScript("OnUpdate", function(_, elapsed)
 	if not ready then return end
 	fast, slow = fast + elapsed, slow + elapsed
 	if fast >= 0.1 then
-		if db.enabled then
+		if ns.On("enabled") then
 			HoldDistance(fast)
 			FollowOutsideTurns(fast)
 		end
@@ -467,6 +566,7 @@ frame:SetScript("OnUpdate", function(_, elapsed)
 		slow = 0
 		HoldSettings()
 		UpdateX()
+		NoticeAutoLoot()
 	end
 end)
 
@@ -487,6 +587,7 @@ function WoWForeverAccessibility_ToggleWindow() ns.ToggleWindow() end
 function WoWForeverAccessibility_OnCompartmentClick() ns.ToggleWindow() end
 
 local function Status()
+	if not db.on then Print("the whole addon is off.") end
 	Print(("%s. Distance %s (now %.1f), pitch %s, shoulder %s, stick turns %s at %s."):format(
 		db.enabled and "Locked" or "Unlocked", db.distance, GetCameraZoom() or 0, db.pitch, db.shoulder,
 		db.stickTurns and "on" or "off", db.turnSpeed))
@@ -513,8 +614,9 @@ SlashCmdList.WFACCESS = function(message)
 	if command == "" then
 		ns.ToggleWindow()
 	elseif command == "on" or command == "off" then
-		ns.Set("enabled", command == "on")
-		Print(db.enabled and "camera locked behind you." or "camera unlocked.")
+		ns.SetOn(command == "on")
+	elseif command == "lock" then
+		WoWForeverAccessibility_ToggleLock()
 	elseif command == "reticle" then
 		ns.Set("reticle", not db.reticle)
 		Print(db.reticle and "reticle on." or "reticle off.")
@@ -528,6 +630,6 @@ SlashCmdList.WFACCESS = function(message)
 		ns.Set(NUMBERS[command], value)
 		Print(command .. " is now " .. db[NUMBERS[command]] .. ".")
 	else
-		Print("/access opens the settings. Also: on, off, center, reticle, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
+		Print("/access opens the settings. Also: on, off (the whole addon), lock, center, reticle, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
 	end
 end

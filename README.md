@@ -6,7 +6,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
 - **Marker**: brackets show who you're facing, and X talks to them.
 - **Y button**: more abilities in a fight, and a big menu outside one.
 
-**Status:** version 0.4.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
+**Status:** version 0.5.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -68,14 +68,24 @@ Open them from the Y menu, with `/access`, from the addon menu at the minimap, o
 - **Y: menu and ability pages**: off gives Y back to the game.
 - **Show what Y does**: the text on screen. It can be dragged.
 
+## Turning it off
+
+**Turn the whole addon off** in the settings (press it twice), or type `/access off`. Everything goes back to how it was: camera, camera distance, stick turning, keys, X and Y, the marker, and Auto Loot. If the addon turned on controller mode, that goes back too, which reloads the game. `/access on` brings it all back.
+
+**Unticking it in the game's AddOns list** also works, because the addon puts settings back every time you log out or reload. Two things can stay:
+- **Controller mode**, if you untick the addon on the character select screen, where it can't run. Turn it off in Options > Gameplay > Gamepad, or use `/access off` first.
+- **Camera distance**. Scroll the mouse wheel to change it, or use `/access off` first.
+
+If the game crashes, the settings are put back at the next normal logout with the addon on.
+
 ## Good to know
-- The first time it runs with controller mode on, it turns on the game's Auto Loot, so one press of X takes everything. Options > Controls turns it off.
+- While the addon is on, the game's Auto Loot is on too, so one press of X takes everything. **Auto Loot** in the settings turns that off.
 - With the camera lock on, dragging with a mouse button no longer turns the camera or your character. Clicking still works.
 - With "Left stick turns me" on, the stick doesn't sidestep.
 - The camera still moves in when a wall is behind you.
 - The menu and settings don't open in combat. `/access distance 20`, `pitch 20`, `shoulder 1.5` and `turn 0.8` do work.
 - A window opened during combat may not get Y until the fight ends.
-- Your own camera settings are not overwritten. They return when you turn the lock off, or restart the game without the addon.
+- `/access lock` turns only the camera lock on or off.
 - A shoulder offset uses the game's experimental camera, so the addon closes the game's warning window about it.
 - Typing in chat still needs a keyboard or voice typing.
 - If LT and RT buttons are added later, holding them reaches 8 more abilities each on every page.

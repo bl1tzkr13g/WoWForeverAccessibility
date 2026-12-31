@@ -135,7 +135,7 @@ local function Busy()
 end
 
 local function Update()
-	local found = ns.Get("reticle") and not Busy() and (Ask(UnitExists, UNIT) or Ask(UnitIsGameObject, UNIT))
+	local found = ns.On("reticle") and not Busy() and (Ask(UnitExists, UNIT) or Ask(UnitIsGameObject, UNIT))
 	if not found then
 		PutMarker(nil)
 		prompt:Hide()
