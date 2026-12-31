@@ -20,6 +20,8 @@ local ROWS = {
 	end },
 	{ key = "stickTurns", label = "Left stick turns me" },
 	{ key = "turnSpeed", label = "Turning speed", show = function(v) return ("%.1f"):format(v) end },
+	{ key = "reticle", label = "Mark who I'm facing" },
+	{ key = "reticleSize", label = "Marker size", show = function(v) return ("%d"):format(v) end },
 	{ label = "Reset to defaults", press = function() ns.Reset() end },
 	{ label = "Close", press = function() window:Hide() end },
 }

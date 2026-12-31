@@ -13,12 +13,15 @@ ns.DEFAULTS = {
 	shoulder = 0,    -- yards; positive = camera to the right
 	stickTurns = true,
 	turnSpeed = 1,
+	reticle = true,      -- mark who the character is facing (Reticle.lua)
+	reticleSize = 80,
 }
 ns.LIMITS = {
 	distance = { 3, 39, 1 },
 	pitch = { 0, 45, 1 },
 	shoulder = { -6, 6, 0.5 },
 	turnSpeed = { 0.2, 3, 0.1 },
+	reticleSize = { 40, 200, 10 },
 }
 
 local db = ns.DEFAULTS
@@ -54,7 +57,18 @@ local CONTROLLER_UI_VALUES = {
 	CameraFollowPitchDeadZone = "0.0",
 	CameraReduceUnexpectedMovement = "0",
 	CameraKeepCharacterCentered = "1",
+	SoftTargetInteract = "1",
+	SoftTargetInteractArc = "1",
+	SoftTargetInteractRange = "20",
+	SoftTargetNameplateInteract = "0",
 }
+
+-- The game lets addons change these only out of combat.
+local NOT_IN_COMBAT = { SoftTargetInteract = true, SoftTargetInteractRange = true }
+
+function ns.ControllerUI()
+	return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() and true or false
+end
 
 local applied = {}   -- setting -> the value the game accepted
 local refused = {}   -- setting -> what we asked for, when the game took none of it
@@ -69,7 +83,7 @@ local function Same(a, b)
 	return a ~= nil and b ~= nil and math.abs(a - b) < 0.0005
 end
 
-local function Wanted()
+local function WantedForCamera()
 	local w = {
 		-- Mouse look and the camera stick turn the camera at speed zero.
 		cameraYawMoveSpeed = STOPPED,
@@ -120,10 +134,22 @@ local function Wanted()
 	return w
 end
 
+local function Wanted()
+	local w = db.enabled and WantedForCamera() or {}
+	if db.reticle then
+		w.SoftTargetNameplateInteract = { "1" }   -- the marker hangs on the nameplate
+		w.SoftTargetInteractArc = { "1" }         -- anywhere in front, not only dead ahead
+		if not ns.ControllerUI() then   -- the controller UI looks after these itself
+			w.SoftTargetInteract = { "3" }
+			w.SoftTargetInteractRange = { "20" }
+		end
+	end
+	return w
+end
+
 local function Release(name)
 	applied[name] = nil
-	local controller = InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
-	if controller and CONTROLLER_UI_VALUES[name] then
+	if ns.ControllerUI() and CONTROLLER_UI_VALUES[name] then
 		pcall(C_CVar.SetTempCVar, name, CONTROLLER_UI_VALUES[name])
 	else
 		pcall(C_CVar.RemoveTempCVar, name)
@@ -170,11 +196,14 @@ local function SetActionCam(on)
 end
 
 local function HoldSettings()
-	local wanted = Wanted()
+	local wanted, combat = Wanted(), InCombatLockdown()
+	local function Allowed(name) return not (combat and NOT_IN_COMBAT[name]) end
 	for name in pairs(applied) do
-		if not wanted[name] then Release(name) end
+		if not wanted[name] and Allowed(name) then Release(name) end
 	end
-	for name, values in pairs(wanted) do Hold(name, values) end
+	for name, values in pairs(wanted) do
+		if Allowed(name) then Hold(name, values) end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -317,13 +346,8 @@ function ns.Apply()
 	UpdateKeys()
 	triedFrom, zoomWait = nil, 0
 	wipe(refused)
-	if db.enabled then
-		SetActionCam(db.shoulder ~= 0)
-		HoldSettings()
-	else
-		for name in pairs(applied) do Release(name) end
-		SetActionCam(false)
-	end
+	SetActionCam(db.enabled and db.shoulder ~= 0)
+	HoldSettings()
 end
 
 function ns.Set(key, value)
@@ -380,11 +404,13 @@ end)
 
 local fast, slow = 0, 0
 frame:SetScript("OnUpdate", function(_, elapsed)
-	if not ready or not db.enabled then return end
+	if not ready then return end
 	fast, slow = fast + elapsed, slow + elapsed
 	if fast >= 0.1 then
-		HoldDistance(fast)
-		FollowOutsideTurns(fast)
+		if db.enabled then
+			HoldDistance(fast)
+			FollowOutsideTurns(fast)
+		end
 		fast = 0
 	end
 	-- Switching between controller and mouse makes the game set its own values:
@@ -439,6 +465,9 @@ SlashCmdList.LOCKEDCAM = function(message)
 	elseif command == "on" or command == "off" then
 		ns.Set("enabled", command == "on")
 		Print(db.enabled and "camera locked behind you." or "camera unlocked.")
+	elseif command == "reticle" then
+		ns.Set("reticle", not db.reticle)
+		Print(db.reticle and "reticle on." or "reticle off.")
 	elseif command == "center" then
 		ns.Recenter()
 	elseif command == "reset" then
@@ -449,6 +478,6 @@ SlashCmdList.LOCKEDCAM = function(message)
 		ns.Set(NUMBERS[command], value)
 		Print(command .. " is now " .. db[NUMBERS[command]] .. ".")
 	else
-		Print("/lockcam opens the settings. Also: on, off, center, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
+		Print("/lockcam opens the settings. Also: on, off, center, reticle, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
 	end
 end
