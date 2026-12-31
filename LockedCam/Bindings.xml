@@ -8,4 +8,5 @@
 	<Binding name="LOCKEDCAM_RECENTER" category="ADDONS">
 		LockedCam_Recenter()
 	</Binding>
+	<Binding name="CLICK LockedCamSelect:LeftButton" category="ADDONS" />
 </Bindings>

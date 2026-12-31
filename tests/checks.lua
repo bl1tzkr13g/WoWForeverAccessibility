@@ -42,5 +42,27 @@ down(w, "PAD3") eq(w.propagate, true, "other buttons pass") down(w, "PAD2") eq(w
 combat = true slash("") eq(w.shown, false, "not in combat") combat = false slash("") eq(w.shown, true, "opens") fire("PLAYER_REGEN_DISABLED") eq(w.shown, false, "combat closes")
 -- unlock
 slash("off") eq(temp.cameraYawMoveSpeed, nil, "mouse back") eq(temp.GamePadTankTurnSpeed, nil, "stick back") eq(temp.CameraFollowPitchSpeed, "0.5", "controller UI value back") eq(next(overrides), nil, "keys back")
-zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera"), name) end
+zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera") or name:find("^SoftTarget"), name) end
 LockedCam_ToggleLock() eq(temp.cameraYawMoveSpeed, "1", "locked again")
+-- reticle: settings, with and without the controller UI, and never the protected ones in combat
+padUI = false tick(0.6) eq(temp.SoftTargetInteract, "3", "on for keys") eq(temp.SoftTargetNameplateInteract, "1", "nameplate") eq(temp.SoftTargetInteractArc, "1", "arc")
+slash("off") eq(temp.SoftTargetInteract, "3", "works unlocked") slash("on")
+combat = true slash("reticle") eq(temp.SoftTargetInteract, "3", "left alone in combat") eq(temp.SoftTargetNameplateInteract, nil, "released")
+combat = false tick(0.6) eq(temp.SoftTargetInteract, nil, "released after combat")
+padUI = true slash("reticle") eq(temp.SoftTargetInteract, nil, "the controller UI's own") eq(temp.SoftTargetNameplateInteract, "1", "nameplate again")
+-- reticle: what it shows
+local mark, say = LockedCamReticle, LockedCamPrompt
+tick(0.2) eq(say.shown, false, "nobody") eq(mark.shown, false, "nobody")
+npc = { name = "Marshal McBride", token = "nameplate2", near = false }
+local other, his = { GetUnit = function() return "nameplate1" end }, { GetUnit = function() return "nameplate2" end } plates = { other, his }
+tick(0.2) eq(say.shown, true, "prompt") eq(say.name.text, "Marshal McBride", "name") eq(say.hint.text, "Walk closer", "far") eq(mark.parent, his, "on the right one") eq(mark.shown, true, "marked")
+npc.near = true tick(0.2) eq(say.hint.text, "Press <PAD3> to talk", "near")
+npc.loot = true tick(0.2) eq(say.hint.text, "Press <PAD3> to loot", "loot") npc.loot = nil
+npc.object = true tick(0.2) eq(say.hint.text, "Press <PAD3> to use", "object") npc.object = nil
+padUI = false tick(0.2) assert(say.hint.text:find("Set a key"), say.hint.text) bindings.F = "INTERACTTARGET" tick(0.2) eq(say.hint.text, "Press <F> to talk", "key")
+plates = {} tick(0.2) eq(mark.shown, false, "no nameplate") eq(say.shown, true, "still the name") plates = { his } tick(0.2) eq(mark.shown, true, "back")
+QuestFrame = CreateFrame() tick(0.2) eq(say.shown, false, "quiet while talking") QuestFrame:Hide() tick(0.2) eq(say.shown, true, "after")
+issecretvalue = function(v) return v == "hidden" end npc.name = "hidden" tick(0.2) eq(say.name.text, "hidden", "hidden name passed on unread") issecretvalue = nil
+npc = nil tick(0.2) eq(say.shown, false, "gone") eq(mark.shown, false, "gone")
+npc = { name = "X", token = "nameplate2", near = true } slash("reticle") tick(0.2) eq(say.shown, false, "off") eq(mark.shown, false, "off")
+eq(LockedCamSelect.attributes.type, "target", "select") eq(LockedCamSelect.attributes.unit, "softinteract", "select who")
