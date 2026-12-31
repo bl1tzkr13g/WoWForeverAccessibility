@@ -1,0 +1,11 @@
+<Bindings>
+	<Binding name="LOCKEDCAM_SETTINGS" category="ADDONS">
+		LockedCam_ToggleWindow()
+	</Binding>
+	<Binding name="LOCKEDCAM_TOGGLE" category="ADDONS">
+		LockedCam_ToggleLock()
+	</Binding>
+	<Binding name="LOCKEDCAM_RECENTER" category="ADDONS">
+		LockedCam_Recenter()
+	</Binding>
+</Bindings>

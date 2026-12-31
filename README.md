@@ -1,0 +1,18 @@
+# WoW Forever Accessibility
+
+Addons that make World of Warcraft: Forever easier to play for disabled players.
+
+## LockedCam
+
+Locks the camera behind your character, for players who can't work a second joystick or the mouse to keep the view in place. Distance, pitch and over-the-shoulder offset are adjustable.
+
+**Status:** version 0.1.0 has passed simulated tests only. It has not been tried in the game yet.
+
+To install, download this repository and copy the `LockedCam` folder into `World of Warcraft\_forever_\Interface\AddOns\`. See [LockedCam/README.md](LockedCam/README.md) for the settings.
+
+## Running the tests
+
+```
+pip install lupa
+python3 tests/run.py LockedCam
+```

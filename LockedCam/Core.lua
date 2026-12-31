@@ -1,0 +1,454 @@
+-- LockedCam: keeps the camera locked behind the character, for players who
+-- can't work a second stick (or a mouse) to look around.
+--
+-- Everything is done with the game's own camera settings, on the temporary
+-- layer (C_CVar.SetTempCVar): the player's saved settings are never changed,
+-- and they are back as soon as the lock is off or the addon is removed.
+local ADDON, ns = ...
+
+ns.DEFAULTS = {
+	enabled = true,
+	distance = 15,   -- yards
+	pitch = 15,      -- degrees, looking down
+	shoulder = 0,    -- yards; positive = camera to the right
+	stickTurns = true,
+	turnSpeed = 1,
+}
+ns.LIMITS = {
+	distance = { 3, 39, 1 },
+	pitch = { 0, 45, 1 },
+	shoulder = { -6, 6, 0.5 },
+	turnSpeed = { 0.2, 3, 0.1 },
+}
+
+local db = ns.DEFAULTS
+
+local function Print(text) print("|cff66ccffLockedCam|r: " .. text) end
+ns.Print = Print
+
+local function IsSecret(v) return issecretvalue ~= nil and issecretvalue(v) end
+
+function ns.Get(key) return db[key] end
+
+function ns.Clamp(key, value)
+	local limit = ns.LIMITS[key]
+	value = tonumber(value)
+	if not value or value ~= value then return ns.DEFAULTS[key] end
+	value = math.max(limit[1], math.min(limit[2], value))
+	return tonumber(("%.2f"):format(math.floor(value / limit[3] + 0.5) * limit[3]))
+end
+
+---------------------------------------------------------------------------
+-- Temporary settings
+---------------------------------------------------------------------------
+
+-- Values are tried in order until the game accepts one (a client may refuse 0).
+local STOPPED = { "0", "0.001", "0.01", "1" }
+
+-- What the game's own controller UI keeps on the temporary layer
+-- (Blizzard_Gamepad/Core.lua). Unlocking has to put these back, not clear them.
+local CONTROLLER_UI_VALUES = {
+	CameraFollowYawSpeed = "1.0",
+	CameraFollowPitchSpeed = "0.5",
+	CameraFollowPitchStrength = "1.0",
+	CameraFollowPitchDeadZone = "0.0",
+	CameraReduceUnexpectedMovement = "0",
+	CameraKeepCharacterCentered = "1",
+}
+
+local applied = {}   -- setting -> the value the game accepted
+local refused = {}   -- setting -> what we asked for, when the game took none of it
+
+local function ReadCVar(name)
+	local ok, value = pcall(C_CVar.GetCVar, name)
+	if ok then return value end
+end
+
+local function Same(a, b)
+	a, b = tonumber(a), tonumber(b)
+	return a ~= nil and b ~= nil and math.abs(a - b) < 0.0005
+end
+
+local function Wanted()
+	local w = {
+		-- Mouse look and the camera stick turn the camera at speed zero.
+		cameraYawMoveSpeed = STOPPED,
+		cameraPitchMoveSpeed = STOPPED,
+		GamePadCameraYawSpeed = STOPPED,
+		GamePadCameraPitchSpeed = STOPPED,
+		GamePadCameraLookMaxYaw = { "0" },
+		GamePadCameraLookMaxPitch = { "0" },
+		GamePadCursorPushCamera = { "0" },
+
+		-- Always swing in behind the character, quickly. (2 = "Always".)
+		cameraSmoothStyle = { "2" },
+		cameraSmoothTrackingStyle = { "2" },
+		cameraYawSmoothSpeed = { "720", "360", "270" },
+		cameraSmoothPitch = { "0" },   -- the pitch is ours, below
+		cameraTerrainTilt = { "0" },
+
+		-- The game's follow camera, for its pitch only: it eases to an angle in
+		-- degrees whenever the character moves. Its sideways half is off, because
+		-- it would turn a strafing character.
+		CameraFollowOnStick = { "1" },
+		GamepadCameraFollowOnStick = { "1" },
+		CameraFollowYawSpeed = { "0" },
+		CameraFollowPitchSpeed = { "2", "1" },
+		CameraFollowPitchStrength = { "0" },
+		CameraFollowPitchDeadZone = { "0" },
+		CameraFollowGamepadAdjustDelay = { "0" },
+		CameraFollowGamepadAdjustEaseIn = { "0" },
+		CameraFollowPitchOffset = { tostring(db.pitch) },
+		GamepadCameraFollowPitchOffset = { tostring(db.pitch) },
+
+		cameraDistanceMaxZoomFactor = { "2.6", "2", "1.9" },
+		cameraZoomSpeed = { "50", "20" },
+	}
+	if db.stickTurns then
+		-- One stick does it all: left/right turns the character and the camera
+		-- together, forward/back moves.
+		w.GamePadTankTurnSpeed = { tostring(db.turnSpeed) }
+		w.GamePadTurnWithCamera = { "0" }
+		w.GamePadRunThreshold = { "0" }   -- turning must not slow you to a walk
+	end
+	if db.shoulder ~= 0 then
+		w.CameraKeepCharacterCentered = { "0" }   -- 1 ignores the offset
+		w.CameraReduceUnexpectedMovement = { "0" }
+		w.test_cameraOverShoulder = { tostring(db.shoulder) }
+		w.test_cameraDynamicPitch = { "0" }
+	end
+	return w
+end
+
+local function Release(name)
+	applied[name] = nil
+	local controller = InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
+	if controller and CONTROLLER_UI_VALUES[name] then
+		pcall(C_CVar.SetTempCVar, name, CONTROLLER_UI_VALUES[name])
+	else
+		pcall(C_CVar.RemoveTempCVar, name)
+	end
+end
+
+local function Hold(name, values)
+	if refused[name] == values[1] then return end   -- asked before; Apply() asks again
+	local current = ReadCVar(name)
+	if current == nil then
+		refused[name] = values[1]
+		return
+	end
+	-- Still what the game accepted last time, for the same request: nothing to do.
+	local held = applied[name]
+	if held and held.first == values[1] and Same(current, held.value) then return end
+	for _, value in ipairs(values) do
+		pcall(C_CVar.SetTempCVar, name, value)
+		if Same(ReadCVar(name), value) then
+			applied[name] = { first = values[1], value = value }
+			refused[name] = nil
+			return
+		end
+	end
+	refused[name] = values[1]
+	Release(name)
+end
+
+-- The shoulder offset is one of the game's "ActionCam" settings, which need the
+-- feature switched on once a session. It makes the game show a warning window
+-- whose Disable button would clear the offset, so that window is closed again.
+local actionCam = false
+local hooked = false
+local function SetActionCam(on)
+	if on == actionCam then return end
+	actionCam = on
+	if on and not hooked and StaticPopup_Show then
+		hooked = true
+		hooksecurefunc("StaticPopup_Show", function(which)
+			if which == "EXPERIMENTAL_CVAR_WARNING" and actionCam then StaticPopup_Hide(which) end
+		end)
+	end
+	if ConsoleExec then pcall(ConsoleExec, on and "ActionCam basic" or "ActionCam off") end
+end
+
+local function HoldSettings()
+	local wanted = Wanted()
+	for name in pairs(applied) do
+		if not wanted[name] then Release(name) end
+	end
+	for name, values in pairs(wanted) do Hold(name, values) end
+end
+
+---------------------------------------------------------------------------
+-- Camera keys: zoom and saved views do nothing while locked
+---------------------------------------------------------------------------
+
+local BLOCKED = {
+	CAMERAZOOMIN = true, CAMERAZOOMOUT = true, NEXTVIEW = true, PREVVIEW = true, FLIPCAMERAYAW = true,
+}
+for i = 1, 5 do
+	BLOCKED["SETVIEW" .. i], BLOCKED["SAVEVIEW" .. i], BLOCKED["RESETVIEW" .. i] = true, true, true
+end
+
+local sink = CreateFrame("Button", "LockedCamKeySink", UIParent)   -- a click on it does nothing
+local blockedKeys = {}
+local keysPending = false
+local updatingKeys = false   -- changing keys fires UPDATE_BINDINGS, which leads back here
+
+local function KeysAreCurrent()
+	for key in pairs(blockedKeys) do
+		if not BLOCKED[GetBindingAction(key) or ""] then return false end
+	end
+	for command in pairs(BLOCKED) do
+		for _, key in ipairs({ GetBindingKey(command) }) do
+			if not blockedKeys[key] then return false end
+		end
+	end
+	return true
+end
+
+local function UpdateKeys()
+	if updatingKeys then return end
+	if InCombatLockdown() then
+		keysPending = true   -- the game allows no key changes in combat
+		return
+	end
+	keysPending = false
+	if db.enabled and next(blockedKeys) and KeysAreCurrent() then return end
+	updatingKeys = true
+	if next(blockedKeys) then
+		ClearOverrideBindings(sink)
+		wipe(blockedKeys)
+	end
+	if not db.enabled then
+		updatingKeys = false
+		return
+	end
+	for command in pairs(BLOCKED) do
+		for _, key in ipairs({ GetBindingKey(command) }) do blockedKeys[key] = true end
+	end
+	for key in pairs(blockedKeys) do
+		SetOverrideBindingClick(sink, true, key, "LockedCamKeySink")
+	end
+	updatingKeys = false
+end
+
+---------------------------------------------------------------------------
+-- Distance
+---------------------------------------------------------------------------
+
+local lastZoom, triedFrom, zoomWait = nil, nil, 0
+
+local function HoldDistance(elapsed)
+	zoomWait = zoomWait - elapsed
+	if UnitInVehicle and UnitInVehicle("player") then return end
+	local zoom = GetCameraZoom()
+	if IsSecret(zoom) or type(zoom) ~= "number" then return end
+	local still = lastZoom ~= nil and math.abs(zoom - lastZoom) < 0.05
+	lastZoom = zoom
+	if not still or zoomWait > 0 then return end   -- let a zoom finish first
+	local off = zoom - db.distance
+	if math.abs(off) < 0.3 then
+		triedFrom = nil
+		return
+	end
+	-- The last correction changed nothing: the game caps it here. Ask less often.
+	if triedFrom and math.abs(zoom - triedFrom) < 0.05 then zoomWait = 3 end
+	triedFrom = zoom
+	if off > 0 then CameraZoomIn(off) else CameraZoomOut(-off) end
+end
+
+---------------------------------------------------------------------------
+-- Recentering
+---------------------------------------------------------------------------
+
+-- With a controller the camera keeps its own direction, so when something else
+-- turns the character (a flight path, a fear, following a player) the camera is
+-- left looking the old way, and there is no stick to fix it with. The game
+-- doesn't tell addons where the camera looks, but it does tell where the
+-- character faces: a turn the stick didn't make means the camera is off.
+local padActive = false
+local refFacing, lastFacing, stillFor, sinceCenter = nil, nil, 0, 10
+
+local function AngleBetween(a, b)
+	local d = math.abs(a - b) % (2 * math.pi)
+	return d > math.pi and 2 * math.pi - d or d
+end
+
+local function StickPushed()
+	local ok, state = pcall(C_GamePad.GetDeviceMappedState, C_GamePad.GetActiveDeviceID())
+	local stick = ok and state and state.sticks and state.sticks[1]
+	if not stick then return false end
+	local x, y = stick.x or 0, stick.y or 0
+	if IsSecret(x) or IsSecret(y) then return true end
+	return x * x + y * y > 0.01
+end
+
+function ns.Recenter()
+	refFacing, sinceCenter = nil, 0
+	if CenterCamera then CenterCamera() end
+end
+
+local function FollowOutsideTurns(elapsed)
+	sinceCenter = sinceCenter + elapsed
+	local facing = GetPlayerFacing()   -- nil in dungeons
+	if not padActive or IsSecret(facing) or type(facing) ~= "number" or StickPushed() then
+		refFacing, lastFacing = nil, nil
+		return
+	end
+	stillFor = lastFacing and AngleBetween(facing, lastFacing) < 0.01 and stillFor + elapsed or 0
+	lastFacing = facing
+	if not refFacing then
+		refFacing = facing
+		return
+	end
+	local turned = AngleBetween(facing, refFacing)
+	if sinceCenter > 1 and ((turned > math.rad(10) and stillFor >= 0.2) or turned > math.rad(30)) then
+		ns.Recenter()
+	end
+end
+
+---------------------------------------------------------------------------
+-- On and off
+---------------------------------------------------------------------------
+
+local ready = false
+
+function ns.Apply()
+	if not ready then return end
+	UpdateKeys()
+	triedFrom, zoomWait = nil, 0
+	wipe(refused)
+	if db.enabled then
+		SetActionCam(db.shoulder ~= 0)
+		HoldSettings()
+	else
+		for name in pairs(applied) do Release(name) end
+		SetActionCam(false)
+	end
+end
+
+function ns.Set(key, value)
+	if ns.LIMITS[key] then value = ns.Clamp(key, value) else value = value and true or false end
+	if db[key] == value then return end
+	db[key] = value
+	ns.Apply()
+	if key == "enabled" and value then ns.Recenter() end
+	if ns.RefreshWindow then ns.RefreshWindow() end
+end
+
+function ns.Reset()
+	for key, value in pairs(ns.DEFAULTS) do db[key] = value end
+	ns.Apply()
+	if ns.RefreshWindow then ns.RefreshWindow() end
+end
+
+local function LoadSettings()
+	if type(LockedCamDB) ~= "table" then LockedCamDB = {} end
+	db = LockedCamDB
+	for key, default in pairs(ns.DEFAULTS) do
+		if ns.LIMITS[key] then
+			db[key] = ns.Clamp(key, db[key])
+		elseif type(db[key]) ~= "boolean" then
+			db[key] = default
+		end
+	end
+end
+
+local frame = CreateFrame("Frame")
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS",
+	"GAME_PAD_ACTIVE_CHANGED" }) do
+	frame:RegisterEvent(event)
+end
+
+frame:SetScript("OnEvent", function(_, event, arg)
+	if event == "ADDON_LOADED" then
+		if arg == ADDON then LoadSettings() end
+	elseif event == "PLAYER_ENTERING_WORLD" then
+		-- After the game's own controller setup, which runs around now too.
+		C_Timer.After(0.5, function()
+			local first = not ready
+			ready = true
+			ns.Apply()
+			if db.enabled then ns.Recenter() end
+			if first and not db.seenWindow and ns.ShowWindow and ns.ShowWindow() then db.seenWindow = true end
+		end)
+	elseif event == "GAME_PAD_ACTIVE_CHANGED" then
+		padActive = arg and true or false
+	elseif ready and (event == "UPDATE_BINDINGS" or keysPending) then
+		UpdateKeys()
+	end
+end)
+
+local fast, slow = 0, 0
+frame:SetScript("OnUpdate", function(_, elapsed)
+	if not ready or not db.enabled then return end
+	fast, slow = fast + elapsed, slow + elapsed
+	if fast >= 0.1 then
+		HoldDistance(fast)
+		FollowOutsideTurns(fast)
+		fast = 0
+	end
+	-- Switching between controller and mouse makes the game set its own values:
+	-- put ours back.
+	if slow >= 0.5 then
+		slow = 0
+		HoldSettings()
+	end
+end)
+
+---------------------------------------------------------------------------
+-- Commands and key bindings
+---------------------------------------------------------------------------
+
+BINDING_NAME_LOCKEDCAM_SETTINGS = "LockedCam: open settings"
+BINDING_NAME_LOCKEDCAM_TOGGLE = "LockedCam: lock or unlock the camera"
+BINDING_NAME_LOCKEDCAM_RECENTER = "LockedCam: put the camera behind me"
+
+function LockedCam_ToggleLock()
+	ns.Set("enabled", not db.enabled)
+	Print(db.enabled and "camera locked behind you." or "camera unlocked.")
+end
+function LockedCam_Recenter() ns.Recenter() end
+function LockedCam_ToggleWindow() ns.ToggleWindow() end
+function LockedCam_OnCompartmentClick() ns.ToggleWindow() end
+
+local function Status()
+	Print(("%s. Distance %s (now %.1f), pitch %s, shoulder %s, stick turns %s at %s."):format(
+		db.enabled and "Locked" or "Unlocked", db.distance, GetCameraZoom() or 0, db.pitch, db.shoulder,
+		db.stickTurns and "on" or "off", db.turnSpeed))
+	local names = {}
+	for name in pairs(refused) do names[#names + 1] = name end
+	table.sort(names)
+	if #names > 0 then
+		Print("the game refused these settings: " .. table.concat(names, ", "))
+	elseif db.enabled then
+		Print("the game accepted every setting.")
+	end
+	for _, name in ipairs({ "cameraYawMoveSpeed", "GamePadCameraYawSpeed" }) do
+		Print(name .. " = " .. tostring(ReadCVar(name)))
+	end
+end
+
+local NUMBERS = { distance = "distance", pitch = "pitch", shoulder = "shoulder", turn = "turnSpeed" }
+
+SLASH_LOCKEDCAM1 = "/lockcam"
+SLASH_LOCKEDCAM2 = "/lockedcam"
+SlashCmdList.LOCKEDCAM = function(message)
+	local command, value = (message or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+	if command == "" then
+		ns.ToggleWindow()
+	elseif command == "on" or command == "off" then
+		ns.Set("enabled", command == "on")
+		Print(db.enabled and "camera locked behind you." or "camera unlocked.")
+	elseif command == "center" then
+		ns.Recenter()
+	elseif command == "reset" then
+		ns.Reset()
+	elseif command == "status" then
+		Status()
+	elseif NUMBERS[command] and tonumber(value) then
+		ns.Set(NUMBERS[command], value)
+		Print(command .. " is now " .. db[NUMBERS[command]] .. ".")
+	else
+		Print("/lockcam opens the settings. Also: on, off, center, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
+	end
+end
