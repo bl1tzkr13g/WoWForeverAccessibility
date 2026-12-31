@@ -70,12 +70,16 @@ function M:SetAlpha(a) self.alpha = a end
 function M:SetEnabled(v) self.disabled = not v end
 function M:IsEnabled() return not self.disabled end
 function M:GetText() return self.text end
+function M:SetAtlas(a) self.atlas = a end
+function M:GetAtlas() return self.atlas end
+function M:GetVertexColor() return 1, 1, 1 end
+function M:GetNormalTexture() return self.normal end
 function M:SetText(t) self.text = t end
 function M:SetShown(s) self.shown = s end
 function M:SetPropagateKeyboardInput(v) assert(not combat) self.propagate = v end
 function M:CreateTexture() return CreateFrame() end
 function M:CreateFontString() return CreateFrame() end
-for _, n in ipairs({"SetSize","SetPoint","SetFrameStrata","SetClampedToScreen","EnableMouse","SetMovable","RegisterForDrag","StartMoving","StopMovingOrSizing","SetBackdrop","EnableGamePadButton","SetAllPoints","ClearAllPoints","SetIgnoreParentScale","SetIgnoreParentAlpha","SetFrameLevel","SetTexture","SetVertexColor","SetWidth","AddMaskTexture","SetSwipeTexture","SetSwipeColor","SetDrawEdge","SetCooldownFromDurationObject"}) do M[n] = function() end end
+for _, n in ipairs({"SetSize","SetPoint","SetFrameStrata","SetClampedToScreen","EnableMouse","SetMovable","RegisterForDrag","StartMoving","StopMovingOrSizing","SetBackdrop","EnableGamePadButton","SetAllPoints","ClearAllPoints","SetIgnoreParentScale","SetIgnoreParentAlpha","SetFrameLevel","SetTexture","SetVertexColor","SetWidth","AddMaskTexture","SetSwipeTexture","SetTexCoord","SetTextColor","SetDesaturated","SetSwipeColor","SetDrawEdge","SetCooldownFromDurationObject"}) do M[n] = function() end end
 function CreateFrame(_, name, _, template)
 	local f = setmetatable({ scripts = {}, events = {}, attributes = {}, refs = {}, shown = true,
 		secure = template and template:find("Secure") ~= nil }, { __index = M })
@@ -210,3 +214,15 @@ function press(k, seconds)
 	tick(0.1)
 end
 commands = { WFACCESS_SETTINGS = function() WoWForeverAccessibility_ToggleWindow() end }
+
+-- the game's row of small buttons, in its order; housing and the like are left out
+CHARACTER_BUTTON, QUESTLOG_BUTTON, MAINMENU_BUTTON, BLIZZARD_STORE = "Character Info", "Quest Log", "Game Menu", "Shop"
+function SetPortraitTexture(t, unit) t.atlas = "face of " .. unit end
+function SetSmallGuildTabardTextures(unit, t) t.emblem = unit end
+for i, name in ipairs({ "Character", "Profession", "Spellbook", "Talent", "Legacy", "QuestLog", "Guild", "LFD", "Collections", "Store", "MainMenu" }) do
+	local b = CreateFrame("Button", name .. "MicroButton")
+	b.layoutIndex, b.HasNotification = i, function() return b.new == true end
+	if name ~= "Character" then b.normal = CreateFrame() b.normal.atlas = "UI-HUD-MicroMenu-" .. name .. "-Up" end
+end
+StoreMicroButton.clicks = { "AnyDown" }   -- the game's Click() counts as a release, which it listens for
+StoreMicroButton.scripts.OnClick = function() ran[#ran + 1] = "shop" end

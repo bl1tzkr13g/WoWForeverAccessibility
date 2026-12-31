@@ -1,32 +1,40 @@
 -- Buttons.lua: reaches the parts of the game's controller mode that need a second
 -- stick, triggers or held button combinations, using only the left stick, the
--- D-pad, A, B, X, Y, LB and RB, one press at a time.
+-- D-pad, A, B, X, Y, LB, RB and Menu, one press at a time.
 --
--- Y and the D-pad are taken over (plus others while something of ours is open). The
--- D-pad works the action wheels (Wheel.lua). Y opens a menu whose rows are the
--- game's own key binding commands, or in combat a wheel. With the wheels turned
--- off, the D-pad is the game's own, and Y in combat turns its page.
+-- Menu, Y and the D-pad are taken over (plus others while something of ours is
+-- open). The D-pad works the action wheels (Wheel.lua), and Y opens one without a
+-- hold. With the wheels turned off, the D-pad is the game's own, and Y turns its page.
+-- Outside combat Menu opens a menu whose rows are the game's own key binding commands.
 -- The key changes are made by a secure header, so they also work in combat.
 local ADDON, ns = ...
 
--- label, key binding command (or "CLICK <button>")
-local ROWS = {
-	{ "Auto-run on or off", "TOGGLEAUTORUN" },
-	{ "Put the camera behind me", "WFACCESS_RECENTER" },
-	{ "Bags", "OPENALLBAGS" },
-	{ "Quest log", "TOGGLEQUESTLOG" },
-	{ "World map", "TOGGLEWORLDMAP" },
-	{ "Character", "TOGGLECHARACTER0" },
-	{ "Spellbook", "TOGGLESPELLBOOK" },
-	{ "Talents", "TOGGLETALENTS" },
-	{ "Professions", "TOGGLEPROFESSIONBOOK" },
-	{ "Mounts and collections", "TOGGLECOLLECTIONS" },
-	{ "Target myself", "TARGETSELF" },
-	{ "Follow my target", "FOLLOWTARGET" },
-	{ "Target's options (trade, invite...)", "CLICK WoWForeverAccessibilityInspect" },
-	{ "Move to an open window", "TOGGLEUIFOCUS" },
-	{ "Accessibility settings", "WFACCESS_SETTINGS" },
-	{ "Game menu", "TOGGLEGAMEMENU" },
+-- The left side of the menu is the game's row of small buttons, as the game shows it:
+-- its button, its name for it, and the key binding command (or "CLICK <button>").
+local MICRO = {
+	{ "CharacterMicroButton", "CHARACTER_BUTTON", "TOGGLECHARACTER0" },
+	{ "ProfessionMicroButton", "PROFESSIONS_BUTTON", "TOGGLEPROFESSIONBOOK" },
+	{ "SpellbookMicroButton", "SPELLBOOK_BUTTON", "TOGGLESPELLBOOK" },
+	{ "TalentMicroButton", "PLAYERSPELLS_BUTTON", "TOGGLETALENTS" },
+	{ "LegacyMicroButton", "LEGACY_BUTTON", "TOGGLELEGACYSYSTEM" },
+	{ "QuestLogMicroButton", "QUESTLOG_BUTTON", "TOGGLEQUESTLOG" },
+	{ "GuildMicroButton", "GUILD", "TOGGLEGUILDTAB" },
+	{ "LFDMicroButton", "DUNGEONS_BUTTON", "TOGGLEGROUPFINDER" },
+	{ "CollectionsMicroButton", "COLLECTIONS", "TOGGLECOLLECTIONS" },
+	{ "StoreMicroButton", "BLIZZARD_STORE", "CLICK WoWForeverAccessibilityStore" },
+	{ "MainMenuMicroButton", "MAINMENU_BUTTON", "TOGGLEGAMEMENU" },
+}
+-- The right side: label, command, and the game's picture for it.
+local EXTRA = {
+	{ "Accessibility settings", "WFACCESS_SETTINGS", "Interface\\Icons\\INV_Misc_Spyglass_03" },
+	{ "Bags", "OPENALLBAGS", "gamepad-radial-icon-bags" },
+	{ "World map", "TOGGLEWORLDMAP", "gamepad-radial-icon-fullmap-up" },
+	{ "Auto-run on or off", "TOGGLEAUTORUN", "Interface\\Icons\\Ability_Rogue_Sprint" },
+	{ "Put the camera behind me", "WFACCESS_RECENTER", "gamepad-radial-icon-inspecthud-up" },
+	{ "Target myself", "TARGETSELF", "gamepad-radial-icon-targeting-up" },
+	{ "Follow my target", "FOLLOWTARGET", "Interface\\Icons\\Ability_Tracking" },
+	{ "Target's options (trade...)", "CLICK WoWForeverAccessibilityInspect", "gamepad-radial-icon-group-up" },
+	{ "Move to an open window", "TOGGLEUIFOCUS", "gamepad-radial-icon-controllermap" },
 }
 
 ---------------------------------------------------------------------------
@@ -67,13 +75,13 @@ header:SetAttribute("update", [[
 			self:SetBindingClick(true, "SHIFT-PADDRIGHT", "WoWForeverAccessibilityWheel", "2")
 			self:SetBindingClick(true, "CTRL-PADDDOWN", "WoWForeverAccessibilityWheel", "3")
 		end
-		if wheel or (usesWheel and combat) then
+		if usesWheel then
 			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "y")
-		elseif combat then
-			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityPage", "LeftButton")
 		else
-			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityMenu", "toggle")
+			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityPage", "LeftButton")
 		end
+		-- In combat, Menu is the game's own: its game menu.
+		if not combat then self:SetBindingClick(true, "PADFORWARD", "WoWForeverAccessibilityMenu", "toggle") end
 		if wheel then
 			self:SetBindingClick(true, "PAD1", "WoWForeverAccessibilityWheel", "a")
 			self:SetBindingClick(true, "PAD2", "WoWForeverAccessibilityWheelKeys", "close")
@@ -89,16 +97,12 @@ header:SetAttribute("update", [[
 		end
 		return
 	end
-	self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityMenu", "toggle")
+	self:SetBindingClick(true, "PADFORWARD", "WoWForeverAccessibilityMenu", "toggle")
 	self:SetBindingClick(true, "PADDUP", "WoWForeverAccessibilityMenu", "up")
 	self:SetBindingClick(true, "PADDDOWN", "WoWForeverAccessibilityMenu", "down")
-	if usesWheel then
-		self:SetBindingClick(true, "PADDLEFT", "WoWForeverAccessibilityMenu", "nothing")
-		self:SetBindingClick(true, "PADDRIGHT", "WoWForeverAccessibilityMenu", "nothing")
-	else
-		self:SetBindingClick(true, "PADDLEFT", "WoWForeverAccessibilityPage", "RightButton")
-		self:SetBindingClick(true, "PADDRIGHT", "WoWForeverAccessibilityPage", "LeftButton")
-	end
+	self:SetBindingClick(true, "PADDLEFT", "WoWForeverAccessibilityMenu", "side")
+	self:SetBindingClick(true, "PADDRIGHT", "WoWForeverAccessibilityMenu", "side")
+	self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityMenu", "nothing")
 	self:SetBindingClick(true, "PAD2", "WoWForeverAccessibilityMenu", "close")
 	self:SetBindingClick(true, "PAD3", "WoWForeverAccessibilityMenu", "nothing")
 	local command = self:GetAttribute("command" .. self:GetAttribute("row"))
@@ -116,20 +120,30 @@ header:SetAttribute("_onstate-close", [[ self:SetAttribute("menu", 0) self:RunAt
 header:SetAttribute("menu", 0)
 header:SetAttribute("row", 1)
 header:SetAttribute("rows", 1)
+header:SetAttribute("left", 1)   -- how many of the rows are on the left side
 
 local menuButton = CreateFrame("Button", "WoWForeverAccessibilityMenu", UIParent, "SecureHandlerClickTemplate")
 menuButton:RegisterForClicks("AnyDown")
 menuButton:SetFrameRef("header", header)
 menuButton:SetAttribute("_onclick", [[
 	local header = self:GetFrameRef("header")
-	local row, rows = header:GetAttribute("row"), header:GetAttribute("rows")
+	local row, rows, left = header:GetAttribute("row"), header:GetAttribute("rows"), header:GetAttribute("left")
 	if button == "toggle" then
 		header:SetAttribute("menu", 1 - header:GetAttribute("menu"))
+		header:SetAttribute("wheel", 0)
 		row = 1
 	elseif button == "up" then
 		row = row > 1 and row - 1 or rows
 	elseif button == "down" then
 		row = row < rows and row + 1 or 1
+	elseif button == "side" then
+		if row > left then
+			row = row - left
+			if row > left then row = left end
+		elseif rows > left then
+			row = row + left
+			if row > rows then row = rows end
+		end
 	elseif button == "close" then
 		header:SetAttribute("menu", 0)
 	else
@@ -140,7 +154,7 @@ menuButton:SetAttribute("_onclick", [[
 ]])
 
 -- These press buttons of the game's own: on its action bar, the way its LB+RB
--- shortcut and Y do, and on its popups.
+-- shortcut and Y do, in its row of small buttons, and on its popups.
 local function MakePresser(name)
 	local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
 	button:RegisterForClicks("AnyDown")
@@ -150,6 +164,7 @@ local function MakePresser(name)
 end
 local pageButton = MakePresser("WoWForeverAccessibilityPage")
 local inspectButton = MakePresser("WoWForeverAccessibilityInspect")
+local storeButton = MakePresser("WoWForeverAccessibilityStore")
 local acceptButton = MakePresser("WoWForeverAccessibilityAccept")
 local declineButton = MakePresser("WoWForeverAccessibilityDecline")
 
@@ -187,6 +202,28 @@ local function CurrentPage()
 	return unit and unit:GetCurrentPage() or 1
 end
 
+-- What's in the menu follows the game's row of small buttons, which can lack some
+-- (what the game has turned off, or a trial can't use). Out of combat, menu closed.
+local rows, leftRows = {}, 0
+local function UpdateRows()
+	local micro = {}
+	for _, entry in ipairs(MICRO) do
+		local button = _G[entry[1]]
+		if button and button.layoutIndex and button:IsShown() then
+			micro[#micro + 1] = { label = _G[entry[2]] or entry[2], command = entry[3], button = button, name = entry[1] }
+		end
+	end
+	table.sort(micro, function(a, b) return a.button.layoutIndex < b.button.layoutIndex end)
+	leftRows = #micro
+	for _, entry in ipairs(EXTRA) do micro[#micro + 1] = { label = entry[1], command = entry[2], icon = entry[3] } end
+	rows = micro
+	for i, row in ipairs(rows) do
+		if header:GetAttribute("command" .. i) ~= row.command then header:SetAttribute("command" .. i, row.command) end
+	end
+	if header:GetAttribute("rows") ~= #rows then header:SetAttribute("rows", #rows) end
+	if header:GetAttribute("left") ~= leftRows then header:SetAttribute("left", leftRows) end
+end
+
 local function Setup()
 	if ready or InCombatLockdown() or not ns.ControllerUI() then return end
 	local unit = PageUnit()
@@ -194,8 +231,8 @@ local function Setup()
 	ready = true
 	pageButton:SetAttribute("clickbutton", unit.PageTracker.ChangePageButton)
 	inspectButton:SetAttribute("clickbutton", unit.actionBars.topBar.Right.ActionButton2)
-	for i, row in ipairs(ROWS) do header:SetAttribute("command" .. i, row[2]) end
-	header:SetAttribute("rows", #ROWS)
+	storeButton:SetAttribute("clickbutton", StoreMicroButton)
+	UpdateRows()
 	ns.SetupWheel()
 	ns.UpdateNative()
 	header:SetAttribute("state-wheel", WheelState())
@@ -265,12 +302,12 @@ end
 -- What the player sees
 ---------------------------------------------------------------------------
 
-local ROW_HEIGHT, WIDTH = 34, 460
-local window, lines
+local ROW_HEIGHT, COLUMN = 44, 400
+local window
+local lines = {}
 
 local function BuildWindow()
 	window = CreateFrame("Frame", "WoWForeverAccessibilityMenuWindow", UIParent, "BackdropTemplate")
-	window:SetSize(WIDTH, 60 + #ROWS * ROW_HEIGHT + 64)
 	window:SetPoint("CENTER")
 	window:SetFrameStrata("DIALOG")
 	window:SetBackdrop({
@@ -279,23 +316,87 @@ local function BuildWindow()
 		tile = true, tileSize = 32, edgeSize = 32,
 		insets = { left = 11, right = 12, top = 12, bottom = 11 },
 	})
-	window.page = window:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-	window.page:SetPoint("TOP", 0, -20)
+	window.title = window:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+	window.title:SetPoint("TOP", 0, -20)
+	window.title:SetText("Menu")
 	window.hint = window:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
 	window.hint:SetPoint("BOTTOM", 0, 20)
-	lines = {}
-	for i, row in ipairs(ROWS) do
-		local line = CreateFrame("Frame", nil, window)
-		line:SetSize(WIDTH - 40, ROW_HEIGHT - 2)
-		line:SetPoint("TOPLEFT", 20, -52 - (i - 1) * ROW_HEIGHT)
-		line.highlight = line:CreateTexture(nil, "BACKGROUND")
-		line.highlight:SetAllPoints()
-		line.highlight:SetColorTexture(1, 0.82, 0, 0.35)
-		local label = line:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
-		label:SetPoint("LEFT", 12, 0)
-		label:SetText(row[1])
-		lines[i] = line
+	window.hint:SetText("D-pad: choose     A: open     B: close")
+end
+
+local function MakeLine()
+	local line = CreateFrame("Frame", nil, window)
+	line:SetSize(COLUMN - 10, ROW_HEIGHT - 2)
+	line.highlight = line:CreateTexture(nil, "BACKGROUND")
+	line.highlight:SetAllPoints()
+	line.highlight:SetColorTexture(1, 0.82, 0, 0.35)
+	-- the size and parts of one of the game's small buttons
+	line.back = line:CreateTexture(nil, "BORDER")
+	line.back:SetSize(32, 40)
+	line.back:SetPoint("LEFT", 8, 0)
+	line.back:SetAtlas("UI-HUD-MicroMenu-ButtonBG-Up")
+	line.icon = line:CreateTexture(nil, "ARTWORK")
+	line.icon:SetPoint("CENTER", line.back, "CENTER")
+	line.emblem = line:CreateTexture(nil, "OVERLAY")
+	line.emblem:SetSize(12, 14)
+	line.emblem:SetPoint("CENTER", line.back, "CENTER", 0, 2)
+	line.news = line:CreateTexture(nil, "OVERLAY")
+	line.news:SetSize(21, 21)
+	line.news:SetPoint("TOP", line.back, "TOP", 0, 6)
+	line.news:SetAtlas("UI-HUD-MicroMenu-Communities-Icon-Notification")
+	line.label = line:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
+	line.label:SetPoint("LEFT", 52, 0)
+	return line
+end
+
+-- A row's picture. The game's small buttons are copied as they look right now: the
+-- player's face, the guild's emblem and color, greyed out, or something new.
+local function DrawIcon(line, row)
+	local icon, button = line.icon, row.button
+	local normal = button and button:GetNormalTexture()
+	local atlas = button and normal and normal:GetAtlas()
+	icon:SetTexCoord(0, 1, 0, 1)
+	icon:SetVertexColor(1, 1, 1)
+	icon:SetSize(28, 28)
+	line.emblem:Hide()
+	if row.name == "CharacterMicroButton" then
+		SetPortraitTexture(icon, "player")
+		icon:SetTexCoord(0.2, 0.8, 0.0666, 0.9)
+		icon:SetSize(18, 26)
+	elseif atlas then
+		icon:SetAtlas(atlas)
+		icon:SetVertexColor(normal:GetVertexColor())
+		icon:SetSize(32, 40)
+		if button.Emblem and button.Emblem:IsShown() then
+			SetSmallGuildTabardTextures("player", line.emblem)
+			line.emblem:Show()
+		end
+	elseif row.icon and row.icon:find("^Interface") then
+		icon:SetTexture(row.icon)
+		icon:SetSize(22, 22)
+	elseif row.icon then
+		icon:SetAtlas(row.icon)
 	end
+	local usable = not button or button:IsEnabled()
+	icon:SetDesaturated(not usable)
+	line.label:SetTextColor(usable and 1 or 0.5, usable and 1 or 0.5, usable and 1 or 0.5)
+	line.news:SetShown(button ~= nil and button.HasNotification ~= nil and button:HasNotification())
+end
+
+local function FillWindow()
+	if not window then BuildWindow() end
+	window:SetSize(40 + 2 * COLUMN, 60 + math.max(leftRows, #rows - leftRows) * ROW_HEIGHT + 56)
+	for i, row in ipairs(rows) do
+		local line = lines[i] or MakeLine()
+		lines[i] = line
+		local right = i > leftRows
+		line:ClearAllPoints()
+		line:SetPoint("TOPLEFT", 20 + (right and COLUMN or 0), -52 - ((right and i - leftRows or i) - 1) * ROW_HEIGHT)
+		line.label:SetText(row.label)
+		DrawIcon(line, row)
+		line:Show()
+	end
+	for i = #rows + 1, #lines do lines[i]:Hide() end
 end
 
 local reminder = CreateFrame("Frame", "WoWForeverAccessibilityReminder", UIParent)
@@ -323,12 +424,10 @@ end
 local function Show(elapsed)
 	local page, wheels = CurrentPage(), header:GetAttribute("state-wheel") == "yes"
 	local open = header:GetAttribute("menu") == 1
-	if open and not window then BuildWindow() end
+	if open and not (window and window:IsShown()) then FillWindow() end
 	if window then
 		window:SetShown(open)
 		if open then
-			window.page:SetText(wheels and "Menu" or ("Ability page %d of 3"):format(page))
-			window.hint:SetText("Up/Down: choose     A: open     B: close" .. (wheels and "" or "\nLeft/Right: change ability page"))
 			local row = header:GetAttribute("row")
 			for i, line in ipairs(lines) do line.highlight:SetShown(i == row) end
 		end
@@ -336,9 +435,9 @@ local function Show(elapsed)
 	reminder:SetShown(ns.Get("reminder") and ns.On("yButton") and ns.ControllerUI())
 	local combat = header:GetAttribute("state-combat") == "yes"
 	if wheels then
-		reminder.text:SetText(combat and "Y: change an action" or "Y: menu     Hold D-pad: change an action")
+		reminder.text:SetText(combat and "Y: change an action" or "Menu button: menu     Hold D-pad: change an action")
 	else
-		reminder.text:SetText(("%s     D-pad page %d"):format(combat and "Y: next page" or "Y: menu", page))
+		reminder.text:SetText(("%sY: next page     D-pad page %d"):format(combat and "" or "Menu button: menu     ", page))
 	end
 	popupHint:SetShown(not combat and header:GetAttribute("wheel") == 0 and not open and (header:GetAttribute("state-popup") or "no") ~= "no")
 	ns.ShowWheel(elapsed, PageUnit())
@@ -388,17 +487,17 @@ events:SetScript("OnEvent", function(_, event, arg)
 				return
 			end
 			if not ready and not InCombatLockdown() then
-				ns.Print("controller mode is off, so Y has no menu yet. Type /access and choose Turn on controller mode.")
+				ns.Print("controller mode is off, so the Menu button has no menu yet. Type /access and choose Turn on controller mode.")
 			end
 			if ready and not ns.Get("seenButtons") then
 				ns.Keep("seenButtons", true)
-				ns.Print("ready. Press Y for the menu. The D-pad uses actions from your action bar: hold a direction to change its action. Auto Loot is on while the addon is on, so one press of X takes everything (/access has a switch for it).")
+				ns.Print("ready. Press the Menu button (three lines) for the menu. The D-pad uses actions from your action bar: hold a direction to change its action. Auto Loot is on while the addon is on, so one press of X takes everything (/access has a switch for it).")
 			end
 		end)
 	end
 end)
 
-local waited, heldBefore = 0, nil
+local waited, heldBefore, rowsAge = 0, nil, 0
 events:SetScript("OnUpdate", function(_, elapsed)
 	if not ready then
 		waited = waited + elapsed
@@ -417,6 +516,11 @@ events:SetScript("OnUpdate", function(_, elapsed)
 		ns.UpdateNative()
 		local wheel = WheelState()
 		if header:GetAttribute("state-wheel") ~= wheel then header:SetAttribute("state-wheel", wheel) end
+		rowsAge = rowsAge + elapsed
+		if rowsAge >= 1 and header:GetAttribute("menu") ~= 1 then
+			rowsAge = 0
+			UpdateRows()
+		end
 		CloseAfterPress()
 		UpdatePopup(elapsed)
 	end
@@ -429,7 +533,7 @@ function ns.ButtonStatus()
 		tostring(header:GetAttribute("state-combat")), tostring(header:GetAttribute("state-window"))))
 	ns.Print(("D-pad wheels: %s. The game times up: %s, right: %s, down: %s."):format(tostring(header:GetAttribute("state-wheel")),
 		tostring(header:GetAttribute("native1")), tostring(header:GetAttribute("native2")), tostring(header:GetAttribute("native3"))))
-	for _, key in ipairs({ "PAD4", "PAD1", "PADDUP", "PADDLEFT" }) do
+	for _, key in ipairs({ "PADFORWARD", "PAD4", "PAD1", "PADDUP", "PADDLEFT" }) do
 		ns.Print(key .. " does: " .. tostring(GetBindingAction(key, true)))
 	end
 end

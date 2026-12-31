@@ -17,10 +17,10 @@ ns.DEFAULTS = {
 	reticle = true,      -- mark who the character is facing (Reticle.lua)
 	reticleSize = 80,
 	autoLoot = true,     -- the game's Auto Loot: one press of X takes everything
-	yButton = true,      -- Y and the D-pad are ours (Buttons.lua)
+	yButton = true,      -- Menu, Y and the D-pad are ours (Buttons.lua)
 	wheel = true,        -- the D-pad has action wheels (Wheel.lua)
 	holdTime = 0.5,      -- seconds until a press is a hold, which opens the wheel
-	reminder = true,     -- the text on screen that says what Y does
+	reminder = true,     -- the text on screen that says what the buttons do
 }
 ns.LIMITS = {
 	distance = { 3, 39, 1 },
@@ -313,7 +313,7 @@ function ns.InteractKey()
 end
 
 -- The game rebuilds its whole interface for controller mode, so it needs a reload.
--- Only ever on: turned off by a stray press, there would be no Y menu to undo it with.
+-- Only ever on: turned off by a stray press, there would be no menu to undo it with.
 local function SetControllerMode(on)
 	local types = Enum.InputDeviceInterfaceType
 	pcall(C_CVar.SetCVar, "InputDeviceInterfaceStyle", tostring(on and types.Gamepad or types.Mkb))
