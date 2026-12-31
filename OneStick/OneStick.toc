@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: OneStick
+## Notes: Play with one stick, A, B, X, Y, LB, RB and a D-pad. Y opens a big menu, or changes ability page in combat.
+## Version: 0.1.0
+## SavedVariables: OneStickDB
+## IconTexture: Interface\Icons\INV_Misc_Gear_01
+## Category: Accessibility
+
+Core.lua
