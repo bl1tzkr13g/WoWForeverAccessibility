@@ -5,7 +5,7 @@ import pathlib, re, sys
 import lupa.lua51 as lupa
 here = pathlib.Path(__file__).parent
 NAME = "WoWForeverAccessibility"
-root = here.parent / NAME
+root = here.parent
 files = [l.strip() for l in (root / f"{NAME}.toc").read_text().splitlines() if l.strip().endswith(".lua")]
 src = {f: (root / f).read_text() for f in files}
 seen = set()
