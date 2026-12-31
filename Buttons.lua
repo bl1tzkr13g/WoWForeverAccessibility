@@ -174,11 +174,15 @@ local declineButton = MakePresser("WoWForeverAccessibilityDecline")
 
 local function PageUnit() return GamepadMainActionBarFrame and GamepadMainActionBarFrame.PageUnit end
 
+function ns.GameHasButtons()
+	local manager = GamepadSharedUtility and GamepadSharedUtility.InputBindingManager
+	return manager ~= nil and not manager:IsOnlyCoreBindingSetActive()
+end
+
 -- True while a window, or a held LB/RB, has its own use for the buttons.
 local function WindowHasButtons()
 	if WoWForeverAccessibilitySettings and WoWForeverAccessibilitySettings:IsShown() then return true end
-	local manager = GamepadSharedUtility and GamepadSharedUtility.InputBindingManager
-	return manager ~= nil and not manager:IsOnlyCoreBindingSetActive()
+	return ns.QuestHasButtons() or ns.GameHasButtons()
 end
 
 local function WindowState()

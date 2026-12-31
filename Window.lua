@@ -26,7 +26,7 @@ local ROWS = {
 	{ key = "turnSpeed", label = "Turning speed", show = function(v) return ("%.1f"):format(v) end },
 	{ key = "reticle", label = "Mark who I'm facing" },
 	{ key = "reticleSize", label = "Marker size", show = function(v) return ("%d"):format(v) end },
-	{ key = "yButton", label = "Menu button, Y and D-pad" },
+	{ key = "yButton", label = "Menu, Y, D-pad, A and B" },
 	{ key = "wheel", label = "D-pad action wheels" },
 	{ key = "holdTime", label = "Hold time to open a wheel", show = function(v) return ("%.1f seconds"):format(v) end },
 	{ key = "reminder", label = "Show what the buttons do" },

@@ -39,9 +39,9 @@ bindings = { MOUSEWHEELUP="CAMERAZOOMIN", MOUSEWHEELDOWN="CAMERAZOOMOUT", HOME="
 overrides, bindCalls = {}, 0
 function GetBindingAction(k, override) if override then return overrides[k] or "" end return bindings[k] or "" end
 function GetBindingKey(c) local t = {} for k, v in pairs(bindings) do if v == c then t[#t+1] = k end end return unpack(t) end
-function SetOverrideBindingClick(o, _, k, n) assert(not combat) bindCalls = bindCalls + 1 overrides[k] = n fire("UPDATE_BINDINGS") end
+function SetOverrideBindingClick(o, _, k, n, b) assert(not combat) bindCalls = bindCalls + 1 if b then o.clicked = o.clicked or {} o.clicked[k] = true overrides[k] = "CLICK " .. n .. ":" .. b return end overrides[k] = n fire("UPDATE_BINDINGS") end
 function SetOverrideBinding(o, _, k, c) assert(not combat) o.keys = { k } overrides[k] = c fire("UPDATE_BINDINGS") end
-function ClearOverrideBindings(o) assert(not combat) if o.keys then overrides[o.keys[1]] = nil o.keys = nil return end for k, n in pairs(overrides) do if not k:find("^PAD") then overrides[k] = nil end end fire("UPDATE_BINDINGS") end
+function ClearOverrideBindings(o) assert(not combat) if o.clicked then for k in pairs(o.clicked) do overrides[k] = nil end o.clicked = nil return end if o.keys then overrides[o.keys[1]] = nil o.keys = nil return end for k, n in pairs(overrides) do if not k:find("^PAD") then overrides[k] = nil end end fire("UPDATE_BINDINGS") end
 function no() return false end
 inSecure = 0
 frames = {}
@@ -113,7 +113,7 @@ function M:GetAttribute(n) return self.attributes[n] end
 function M:RunAttribute(n, ...) return snippet(self, "self,...", self.attributes[n], ...) end
 function M:SetFrameRef(n, f) self.refs[n] = f end
 function M:GetFrameRef(n) return self.refs[n] end
-function M:ClearBindings() assert(inSecure > 0) for k in pairs(overrides) do if k:find("PAD") then overrides[k] = nil end end end
+function M:ClearBindings() assert(inSecure > 0) for k, v in pairs(overrides) do if k:find("PAD") and not v:find("Answer") then overrides[k] = nil end end end   -- only its own
 function M:SetBindingClick(p, k, n, b) assert(inSecure > 0 and p and _G[n]) overrides[k] = "CLICK " .. n .. ":" .. (b or "LeftButton") end
 function M:SetBinding(p, k, c) assert(inSecure > 0 and p) overrides[k] = c end
 function SecureHandlerSetFrameRef(f, n, r) assert(f.secure) f.refs[n] = r end
@@ -226,3 +226,56 @@ for i, name in ipairs({ "Character", "Profession", "Spellbook", "Talent", "Legac
 end
 StoreMicroButton.clicks = { "AnyDown" }   -- the game's Click() counts as a release, which it listens for
 StoreMicroButton.scripts.OnClick = function() ran[#ran + 1] = "shop" end
+
+-- the game's quest and conversation windows, outside controller mode
+function M:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
+function M:GetID() return self.id end
+function M:GetTop() return self.top end
+function M:GetBottom() return self.bottom end
+local function part(name, parent) local f = CreateFrame("Frame", name) f.parent = parent f.shown = false return f end
+local function button(name, parent, f) local b = part(name, parent) b.shown = true b.clicks = { "AnyDown" } b.scripts.OnClick = f return b end
+did = {}
+local function does(what) return function() did[#did + 1] = what end end
+local function scroller(name, parent)
+	local s = part(name, parent) s.shown, s.top, s.bottom, s.range, s.at = true, 0, -300, 0, 0
+	s.GetVerticalScrollRange = function() return s.range end
+	s.ScrollBar = { HasScrollableExtent = function() return s.range > 0 end,
+		ScrollInDirection = function(_, by, way) s.at = math.min(s.range, math.max(0, s.at + by * way * s.range)) end,
+		ScrollStepInDirection = function(self, way) self:ScrollInDirection(0.2, way) end }
+	return s
+end
+part("QuestFrame")
+for _, n in ipairs({ "Detail", "Reward", "Progress", "Greeting" }) do part("QuestFrame" .. n .. "Panel", QuestFrame) scroller("Quest" .. n .. "ScrollFrame", _G["QuestFrame" .. n .. "Panel"]) end
+button("QuestFrameAcceptButton", QuestFrameDetailPanel, function() did[#did + 1] = "accept" if pvpQuest then question = popupOpen("CONFIRM_ACCEPT_PVP_QUEST", "Yes", "No") end end)
+button("QuestFrameDeclineButton", QuestFrameDetailPanel, does("decline"))
+button("QuestFrameCompleteQuestButton", QuestFrameRewardPanel, function() did[#did + 1] = "complete " .. QuestInfoFrame.itemChoice end)
+button("QuestFrameCloseButton", QuestFrame, does("close"))
+button("QuestFrameCompleteButton", QuestFrameProgressPanel, does("continue"))
+button("QuestFrameGoodbyeButton", QuestFrameProgressPanel, does("goodbye"))
+button("QuestFrameGreetingGoodbyeButton", QuestFrameGreetingPanel, does("greeting goodbye"))
+QuestInfoFrame = { itemChoice = 0, rewardsFrame = { RewardButtons = {} } }
+questID, autoQuest = 1, false
+function GetQuestID() return questID end
+function QuestGetAutoAccept() return autoQuest end
+function StaticPopup_FindVisible(which) for _, d in ipairs(GamepadMode.PopupHandler.visiblePopups) do if d.which == which then return d end end end
+function questOpen(panel)
+	for _, n in ipairs({ "Detail", "Reward", "Progress", "Greeting" }) do _G["QuestFrame" .. n .. "Panel"].shown = n == panel end
+	QuestFrame.shown = panel ~= nil
+	tick(0.1)
+end
+function rewards(count)
+	local all = {}
+	for i = 1, count do local b = button(nil, QuestFrameRewardPanel, function(self) QuestInfoFrame.itemChoice = self.id end) b.id, b.type, b.top, b.bottom = i, "choice", -200 * i + 100, -200 * i + 60 all[i] = b end
+	QuestInfoFrame.itemChoice, QuestInfoFrame.rewardsFrame.RewardButtons = 0, all
+end
+titles = {}
+for i = 1, 3 do titles[i] = button(nil, QuestFrameGreetingPanel, does("title " .. i)) titles[i].top, titles[i].bottom = -20 * i, -20 * i - 18 end
+QuestFrameGreetingPanel.titleButtonPool = { EnumerateActive = function() local i = 4 return function() i = i - 1 return titles[i] end end }
+part("GossipFrame")
+GossipFrame.GreetingPanel = scroller(nil, GossipFrame)
+GossipFrame.GreetingPanel.GoodbyeButton = button(nil, GossipFrame, does("gossip goodbye"))
+gossip, gossipAt = { {}, { index = 1 }, {}, { index = 2 } }, nil
+for i, data in ipairs(gossip) do data.button = button(nil, GossipFrame, does("gossip " .. (data.index or "text"))) end
+GossipFrame.GreetingPanel.ScrollBox = { ForEachElementData = function(_, f) for _, d in ipairs(gossip) do f(d) end end,
+	FindFrameByPredicate = function(_, p) for _, d in ipairs(gossip) do if p(d.button, d) then return d.button end end end,
+	ScrollToElementDataByPredicate = function(_, p) for _, d in ipairs(gossip) do if p(d) then gossipAt = d.index end end end }
