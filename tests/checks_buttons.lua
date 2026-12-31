@@ -76,10 +76,44 @@ press("PAD4") setCombat(false) eq(wheel(), true, "stays open") setCombat(true) e
 uiFocus = true tick(0.1) eq(wheel(), false, "a game window closes it") none("window: wheel keys") eq(catcher.shown, false, "stick back") uiFocus = false tick(0.1)
 -- the stick catcher: stops walking, but lets go through
 local caught = catcher.scripts.OnGamePadStick
-eq(caught(catcher, "Movement", 0.5, 0), nil, "stops movement") eq(caught(catcher, "Movement", 0, 0), true, "letting go") eq(caught(catcher, "Camera", 1, 0), true, "other sticks")
+press("PAD4") eq(caught(catcher, "Movement", 0.5, 0), nil, "stops movement") eq(caught(catcher, "Movement", 0, 0), true, "letting go") eq(caught(catcher, "Camera", 1, 0), true, "other sticks") press("PAD2")
 -- off with it open
 press("PAD4") SlashCmdList.WFACCESS("off") tick(0.1) eq(wheel(), false, "addon off closes it") eq(catcher.shown, false, "stick back") eq(temp.GamePadStickAxisButtons, nil, "setting back") eq(next(overrides), nil, "keys back")
-SlashCmdList.WFACCESS("on") ns.Set("wheel", false) tick(0.1) eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", "wheel off: straight to the menu")
+SlashCmdList.WFACCESS("on") tick(0.1)
+-- the hold style: a press uses what Y carries, a hold opens the wheel, the next press sets it
+eq(temp.GamePadEmulateAlt, nil, "not in the press style") ns.Set("holdStyle", true) tick(0.2)
+eq(temp.GamePadEmulateAlt, "PAD4", "the game tells taps from holds") eq(temp.GamePadEmulateTapWindowMs, "500", "half a second")
+local name = WoWForeverAccessibilityWheelWindow.name
+for _, fighting in ipairs({ false, true }) do
+	setCombat(fighting)
+	for i, place in ipairs(places) do
+		press("PAD4", 0.8) eq(wheel(), true, "a hold opens it") eq(WoWForeverAccessibilityWheelWindow.shown, true, "and it stays") assert(name.text:find("On Y now"))
+		point(place[1], place[2]) if i % 2 == 0 then point(0, 0) end eq(name.text, "spell " .. place[3], "names the pick")
+		local before = #used press(i % 3 == 0 and "PAD1" or "PAD4", i == 4 and 0.8 or nil) eq(#used, before, "setting doesn't use it") eq(wheel(), false, "closes") point(0, 0)
+		assert(WoWForeverAccessibilityReminder.text.text:find("Y: spell " .. place[3], 1, true), "shows what Y does now")
+		press("PAD4") eq(#used, before + 1, "a press uses it once") eq(used[#used], place[3], "the new one") eq(wheel(), false, "no wheel") eq(catcher.shown, false, "stick free")
+		eq((WoWForeverAccessibilityDB.carry or {})["Me-Realm"] or 1, i, "remembered")
+	end
+	-- a short press while running: never drawn, never stops the character
+	stick.y = 1 held.PAD4 = true alt(true) tick(0.2) eq(WoWForeverAccessibilityWheelWindow.shown, false, "not drawn yet") eq(caught(catcher, "Movement", 0, 1), true, "still walking")
+	tick(0.4) eq(WoWForeverAccessibilityWheelWindow.shown, true, "drawn while held") eq(caught(catcher, "Movement", 0, 1), nil, "stopped") held.PAD4 = nil alt(false) tick(0.1) stick.y = 0
+	press("PAD2") eq(wheel(), false, "B closes") press("PAD4") eq(used[#used], places[8][3], "and changes nothing")
+	-- nothing picked: the menu, outside a fight
+	press("PAD4", 0.8) press("PAD4") eq(wheel(), false, "closes") eq(open(), not fighting, "menu") if open() then press("PAD4") eq(open(), false, "Y closes it") press("PAD4", 0.8) press("PAD2") end
+	-- the keyboard's Alt is not Y
+	alt(true) tick(1) alt(false) eq(wheel(), false, "keyboard Alt")
+	-- a tap too quick for the game to report Alt at all
+	local before = #used WoWForeverAccessibilityWheel:Click("y") eq(#used, before + 1, "quick tap") eq(wheel(), false, "no wheel")
+	press("PAD4", 0.8) eq(wheel(), true, "and the next hold is a hold") press("PAD2")
+end
+setCombat(false)
+uiFocus = true tick(0.2) eq(temp.GamePadEmulateAlt, nil, "a window has Y to itself") eq(overrides.PAD4, nil, "given back") uiFocus = false tick(0.2) eq(temp.GamePadEmulateAlt, "PAD4", "and back")
+ns.Set("holdTime", 1.2) eq(temp.GamePadEmulateTapWindowMs, "1200", "hold time") press("PAD4", 0.8) eq(wheel(), false, "0.8 is a press now") ns.Set("holdTime", 0.5)
+SlashCmdList.WFACCESS("off") tick(0.2) eq(temp.GamePadEmulateAlt, nil, "off puts Y back") eq(temp.GamePadEmulateTapWindowMs, nil, "and the time") eq(next(overrides), nil, "keys") SlashCmdList.WFACCESS("on") tick(0.2)
+-- the game refuses the setting: Y still opens the wheel
+readonly.GamePadEmulateAlt = true ns.Set("holdStyle", false) ns.Set("holdStyle", true) tick(0.2) press("PAD4") eq(wheel(), true, "press style instead") press("PAD2") readonly.GamePadEmulateAlt = nil
+ns.Set("holdStyle", false) tick(0.2) eq(temp.GamePadEmulateAlt, nil, "back to the press style") press("PAD4") eq(wheel(), true, "opens at once") press("PAD2")
+ns.Set("wheel", false) tick(0.1) eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", "wheel off: straight to the menu")
 -- turned off, in and out of combat
 ns.Set("yButton", false) tick(0.1) none("Y turned off") setCombat(true) none("nor in combat") setCombat(false) ns.Set("yButton", true) tick(0.1) assert(overrides.PAD4)
 eq(overrides.HOME, "WoWForeverAccessibilityKeySink", "camera keys untouched by all this")

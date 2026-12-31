@@ -1,5 +1,8 @@
--- Wheel.lua: the action wheel. Y opens it, the stick points at one of 8 actions,
--- and Y or A uses it. Nothing has to be held, in or out of combat.
+-- Wheel.lua: the action wheel: Y opens it and the stick points at one of 8
+-- actions. It works in one of two styles, in and out of combat:
+--   press: Y opens it, Y or A uses the action.
+--   hold:  Y carries one action. A short press uses that one; a hold opens the
+--          wheel, which stays open, and the next press puts the new action on Y.
 --
 -- The 8 actions are pages 2 and 3 of the game's own D-pad action bar, so they are
 -- filled the game's own way: page 2 goes up, right, down and left, and page 3 on
@@ -31,6 +34,53 @@ header:SetAttribute("aim", [[
 header:SetAttribute("wheel", 0)
 header:SetAttribute("pick", 0)
 
+-- Hold style. Snippets have no clock, but the game can tell a tap from a hold by
+-- itself: a button that stands in for Alt (GamePadEmulateAlt) also does its own
+-- job if it's let go within GamePadEmulateTapWindowMs. So Alt down is Y down, the
+-- click on useButton is a tap, and Alt up without that click was a hold. "pending"
+-- is the time in between: the wheel is open, but not drawn yet.
+header:SetAttribute("pending", 0)
+header:SetAttribute("carry", 1)
+
+-- A press while the wheel is open.
+header:SetAttribute("settle", [[
+	local pick = self:RunAttribute("aim")
+	self:SetAttribute("wheel", 0)
+	if pick ~= 0 then
+		self:SetAttribute("carry", pick)
+	elseif self:GetAttribute("state-combat") ~= "yes" then
+		self:SetAttribute("row", 1)
+		self:SetAttribute("menu", 1)
+	end
+	self:RunAttribute("update")
+]])
+header:SetAttribute("_onstate-hold", [[
+	if self:GetAttribute("state-style") ~= "hold" then return end
+	if newstate == "yes" then
+		local state, y = GetGamePadState(), self:GetAttribute("yIndex")
+		if y and state and state.buttons and state.buttons[y] == false then return end   -- the keyboard's Alt
+		self:SetAttribute("tapped", 0)
+		self:SetAttribute("down", 1)
+		if self:GetAttribute("wheel") ~= 1 and self:GetAttribute("menu") ~= 1 then
+			self:SetAttribute("pick", 0)
+			self:SetAttribute("pending", 1)
+			self:SetAttribute("wheel", 1)
+			self:RunAttribute("update")
+		end
+	elseif self:GetAttribute("down") == 1 then
+		self:SetAttribute("down", 0)
+		if self:GetAttribute("pending") == 1 then
+			self:SetAttribute("pending", 0)
+		elseif self:GetAttribute("wheel") == 1 and self:GetAttribute("tapped") ~= 1 then
+			self:RunAttribute("settle")   -- a slow press counts too
+		end
+	end
+]])
+header:SetAttribute("_onstate-style", [[
+	self:SetAttribute("wheel", 0)
+	self:RunAttribute("update")
+]])
+
 -- Y and A
 local useButton = CreateFrame("Button", "WoWForeverAccessibilityWheel", UIParent, "SecureActionButtonTemplate")
 useButton:RegisterForClicks("AnyDown")
@@ -39,6 +89,24 @@ useButton:SetAttribute("type", "action")
 SecureHandlerSetFrameRef(useButton, "header", header)
 SecureHandlerWrapScript(useButton, "OnClick", header, [[
 	local header = self:GetFrameRef("header")
+	if header:GetAttribute("state-style") == "hold" then
+		local pending = header:GetAttribute("pending") == 1
+		if button == "a" then
+			if header:GetAttribute("wheel") == 1 and not pending and header:RunAttribute("aim") ~= 0 then
+				header:RunAttribute("settle")
+			end
+			return false
+		end
+		header:SetAttribute("tapped", 1)
+		if header:GetAttribute("wheel") == 1 and not pending then
+			header:RunAttribute("settle")
+			return false
+		end
+		self:SetAttribute("action", header:GetAttribute("slot" .. header:GetAttribute("carry")))
+		header:SetAttribute("wheel", 0)
+		header:RunAttribute("update")
+		return "LeftButton"
+	end
 	if header:GetAttribute("wheel") ~= 1 then
 		if button == "y" then
 			header:SetAttribute("pick", 0)
@@ -86,7 +154,7 @@ local stickCatcher = CreateFrame("Frame", "WoWForeverAccessibilityStickCatcher",
 stickCatcher:SetFrameStrata("TOOLTIP")
 stickCatcher:SetPropagateKeyboardInput(false)
 stickCatcher:SetScript("OnGamePadStick", function(_, stick, x, y)
-	if stick == "Movement" and (x ~= 0 or y ~= 0) then return end
+	if ns.WheelOpen() and stick == "Movement" and (x ~= 0 or y ~= 0) then return end
 	return true
 end)
 stickCatcher:EnableGamePadStick(true)
@@ -106,7 +174,26 @@ function ns.SetupWheel()
 	end
 end
 
-function ns.WheelOpen() return header:GetAttribute("wheel") == 1 end
+-- Open as the player sees it: in the hold style, only once Y was held long enough.
+local pendingFor = 0
+function ns.WheelOpen()
+	if header:GetAttribute("wheel") ~= 1 then return false end
+	return header:GetAttribute("pending") ~= 1 or pendingFor >= ns.Get("holdTime")
+end
+
+-- What Y carries is remembered for each character.
+local function Me() return UnitName("player") .. "-" .. GetRealmName() end
+function ns.LoadCarry()
+	local index = C_GamePad.ButtonBindingToIndex("PAD4")
+	header:SetAttribute("yIndex", index and index + 1)
+	header:SetAttribute("carry", (ns.Get("carry") or {})[Me()] or 1)
+end
+local function KeepCarry()
+	local all, carry = ns.Get("carry") or {}, header:GetAttribute("carry")
+	if (all[Me()] or 1) == carry then return end
+	all[Me()] = carry
+	ns.Keep("carry", all)
+end
 
 ---------------------------------------------------------------------------
 -- What the player sees
@@ -180,6 +267,11 @@ local function ActionName(action)
 	return name or ""
 end
 
+function ns.CarriedAction()
+	local action = storage[header:GetAttribute("carry")]
+	return ActionName(action), C_ActionBar.HasAction(action) and C_ActionBar.GetActionTexture(action) or nil
+end
+
 -- Counts and cooldowns can be hidden from addons in combat. They may still be
 -- handed on to be drawn, so nothing here looks at them.
 local function DrawSlots()
@@ -210,6 +302,9 @@ local function Pick()
 end
 
 function ns.ShowWheel(elapsed, page)
+	pendingFor = header:GetAttribute("pending") == 1 and pendingFor + elapsed or 0
+	KeepCarry()
+	local holdStyle = header:GetAttribute("state-style") == "hold"
 	local open = ns.WheelOpen()
 	if not open and not (window and window:IsShown()) then return end
 	if not window then
@@ -233,9 +328,10 @@ function ns.ShowWheel(elapsed, page)
 		for i, slot in ipairs(slots) do
 			slot.highlight:SetShown(i == pick)
 		end
-		window.name:SetText(pick == 0 and "Point with the stick" or ActionName(storage[pick]))
+		local idle = holdStyle and "On Y now:\n" .. ns.CarriedAction() or "Point with the stick"
+		window.name:SetText(pick == 0 and idle or ActionName(storage[pick]))
 	end
-	local y = "Y or A: use"
+	local y = holdStyle and "Y or A: put it on Y" or "Y or A: use"
 	if pick == 0 then y = header:GetAttribute("state-combat") == "yes" and "Y: close" or "Y: menu" end
 	window.hint:SetText(("%s\nB: close\nX: D-pad page %d"):format(y, page))
 end

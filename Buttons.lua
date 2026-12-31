@@ -49,6 +49,7 @@ header:SetAttribute("update", [[
 	local free = window == "no" or (combat and window ~= "off")
 	if combat or not free then self:SetAttribute("menu", 0) end
 	if not free or not usesWheel then self:SetAttribute("wheel", 0) end
+	if self:GetAttribute("wheel") ~= 1 then self:SetAttribute("pending", 0) end
 	local wheel = self:GetAttribute("wheel") == 1
 	local stickCatcher = self:GetFrameRef("stickCatcher")
 	if wheel then stickCatcher:Show() else stickCatcher:Hide() end
@@ -151,6 +152,17 @@ end
 
 local function WheelState() return ns.On("wheel") and "yes" or "no" end
 
+-- The hold style rests on two game settings (see Wheel.lua), asked for by Core.lua
+-- while no window has Y. If the game doesn't take them, Y works in the press style.
+function ns.WantsHold()
+	return ns.On("yButton") and ns.On("wheel") and ns.On("holdStyle") and ns.ControllerUI()
+		and (InCombatLockdown() or not WindowHasButtons())
+end
+
+local function StyleState()
+	return ns.WantsHold() and C_CVar.GetCVar("GamePadEmulateAlt") == "PAD4" and "hold" or "press"
+end
+
 local function CurrentPage()
 	local unit = PageUnit()
 	return unit and unit:GetCurrentPage() or 1
@@ -167,9 +179,12 @@ local function Setup()
 	for i, row in ipairs(ROWS) do header:SetAttribute("command" .. i, row[2]) end
 	header:SetAttribute("rows", #ROWS)
 	ns.SetupWheel()
+	ns.LoadCarry()
+	header:SetAttribute("state-style", StyleState())
 	header:SetAttribute("state-wheel", WheelState())
 	header:SetAttribute("state-window", WindowState())
 	RegisterStateDriver(header, "combat", "[combat] yes; no")
+	RegisterStateDriver(header, "hold", "[mod:alt] yes; no")
 end
 
 ---------------------------------------------------------------------------
@@ -224,6 +239,9 @@ reminder:SetScript("OnDragStop", function()
 end)
 reminder.text = reminder:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 reminder.text:SetPoint("CENTER")
+reminder.icon = reminder:CreateTexture(nil, "ARTWORK")
+reminder.icon:SetSize(34, 34)
+reminder.icon:SetPoint("RIGHT", reminder.text, "LEFT", -8, 0)
 reminder:Hide()
 
 local function PlaceReminder()
@@ -247,6 +265,14 @@ local function Show(elapsed)
 	reminder:SetShown(ns.Get("reminder") and ns.On("yButton") and ns.ControllerUI())
 	local does = header:GetAttribute("state-combat") == "yes" and "Y: next page" or "Y: menu"
 	if header:GetAttribute("state-wheel") == "yes" then does = "Y: action wheel" end
+	local icon
+	if header:GetAttribute("state-wheel") == "yes" and header:GetAttribute("state-style") == "hold" then
+		local name
+		name, icon = ns.CarriedAction()
+		does = ("Y: %s     Hold Y: change"):format(name)
+	end
+	reminder.icon:SetShown(icon ~= nil)
+	if icon then reminder.icon:SetTexture(icon) end
 	reminder.text:SetText(("%s     Ability page %d"):format(does, page))
 	ns.ShowWheel(elapsed, page)
 end
@@ -305,7 +331,7 @@ events:SetScript("OnEvent", function(_, event, arg)
 	end
 end)
 
-local waited = 0
+local waited, heldBefore = 0, nil
 events:SetScript("OnUpdate", function(_, elapsed)
 	if not ready then
 		waited = waited + elapsed
@@ -317,6 +343,12 @@ events:SetScript("OnUpdate", function(_, elapsed)
 	if not InCombatLockdown() then
 		local state = WindowState()
 		if header:GetAttribute("state-window") ~= state then header:SetAttribute("state-window", state) end
+		if ns.WantsHold() ~= heldBefore then
+			heldBefore = ns.WantsHold()
+			ns.HoldSettings()
+		end
+		local style = StyleState()
+		if header:GetAttribute("state-style") ~= style then header:SetAttribute("state-style", style) end
 		local wheel = WheelState()
 		if header:GetAttribute("state-wheel") ~= wheel then header:SetAttribute("state-wheel", wheel) end
 		CloseAfterPress()
@@ -328,6 +360,8 @@ function ns.ButtonStatus()
 	ns.Print(("Buttons %s. Controller mode %s, ability page %d, combat %s, a window has the buttons: %s."):format(
 		ready and "ready" or "not ready", ns.ControllerUI() and "on" or "off", CurrentPage(),
 		tostring(header:GetAttribute("state-combat")), tostring(header:GetAttribute("state-window"))))
+	ns.Print(("Wheel: %s, Y works by %s, the game's tap setting is %s."):format(tostring(header:GetAttribute("state-wheel")),
+		tostring(header:GetAttribute("state-style")), tostring(C_CVar.GetCVar("GamePadEmulateAlt"))))
 	for _, key in ipairs({ "PAD4", "PAD1", "PADDUP" }) do
 		ns.Print(key .. " does: " .. tostring(GetBindingAction(key, true)))
 	end

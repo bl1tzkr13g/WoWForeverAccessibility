@@ -25,7 +25,7 @@ pads, reloads = {}, 0
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
 C_UI = { Reload = function() reloads = reloads + 1 end }
 function SetUnitCursorTexture() return not npc.noIcon end
-C_GamePad = { GetAllDeviceIDs = function() return pads end, GetActiveDeviceID = function() return 1 end, GetDeviceMappedState = function() return { sticks = { stick } } end }
+C_GamePad = { GetAllDeviceIDs = function() return pads end, GetActiveDeviceID = function() return 1 end, ButtonBindingToIndex = function() return 3 end, GetDeviceMappedState = function() return { sticks = { stick }, buttons = { false, false, false, held.PAD4 or false } } end }
 function ConsoleExec(c) console[#console+1] = c end
 C_Timer = { After = function(_, f) f() end }
 function print(t) printed[#printed+1] = t end
@@ -121,7 +121,7 @@ function M:Click(b, up)
 	if self.attributes._onclick then snippet(self, "self,button,down", self.attributes._onclick, b, not up) end
 	if self.attributes.type == "click" then self.attributes.clickbutton:Click(b) end
 end
-function RegisterStateDriver(f, state) assert(not combat) driver = { f, state } f:SetAttribute("state-" .. state, "no") end
+function RegisterStateDriver(f, state) assert(not combat) if state == "combat" then driver = { f, state } end f:SetAttribute("state-" .. state, "no") end
 -- the game's controller mode
 uiFocus, held, ran, oldAddons = false, {}, {}, {}
 function IsKeyDown(k) return held[k] or false end
@@ -156,7 +156,25 @@ function setCombat(on)
 	if not on then fire("PLAYER_REGEN_ENABLED") end
 	tick(0.1)
 end
-function press(k)
+function GetRealmName() return "Realm" end
+-- Alt, also from a gamepad button that stands in for it
+function alt(on)
+	inSecure = inSecure + 1
+	driver[1]:SetAttribute("state-hold", on and "yes" or "no")
+	inSecure = inSecure - 1
+end
+function press(k, seconds)
+	if temp.GamePadEmulateAlt == k then   -- the game's own tap or hold
+		seconds = seconds or 0.1
+		held[k] = true alt(true) tick(seconds)
+		held[k] = nil
+		if seconds * 1000 <= tonumber(temp.GamePadEmulateTapWindowMs) then
+			local frame, button = (overrides[k] or ""):match("^CLICK ([^:]+):(.+)$")
+			if frame then _G[frame]:Click(button) _G[frame]:Click(button, true) end
+		end
+		alt(false) tick(0.1)
+		return
+	end
 	local action = overrides[k] or "game"
 	held[k] = true
 	local frame, button = action:match("^CLICK ([^:]+):(.+)$")

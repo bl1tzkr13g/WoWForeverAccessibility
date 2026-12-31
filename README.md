@@ -7,7 +7,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
 - **Action wheel**: press Y, point the stick at one of 8 actions, press Y or A to use it. It works in a fight.
 - **Menu**: press Y twice outside a fight for bags, quests, map and more.
 
-**Status:** version 0.6.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
+**Status:** version 0.7.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -48,12 +48,23 @@ If you press Y while running, the stick is already pointing at something, so let
 
 **If letting go of the stick in a fight loses the choice**, keep pointing while you press the button. That way doesn't depend on a game setting the addon couldn't test.
 
+### The other way: Y carries one action
+Turn on **Y uses one action, hold to change** in the settings, and Y works like this instead:
+
+- **Short press:** uses the action Y carries. The screen shows which one that is.
+- **Hold:** opens the wheel. It stays open after you let go.
+- **Then point and press Y again:** puts that action on Y, without using it. A does the same, and B cancels.
+
+It works in a fight too, and each character keeps its own action. With nothing chosen, a second Y opens the menu outside a fight, so the menu is: hold Y, let go, press Y.
+
+**How long to hold** sets where a press ends and a hold begins, from 0.2 to 2 seconds. A short press is used when you let go of the button, not when you push it down.
+
 ## The menu
 
 In the menu, up/down chooses, A opens, B or Y closes, and left/right changes the ability page. It has auto-run, put the camera behind me, bags, quest log, map, character, spellbook, talents, professions, collections, target myself, follow my target, my target's options (trade, invite), moving to an open window, these settings, and the game menu.
 
 ## Setting up abilities
-1. Choose the page to fill: press Y twice for the menu, then left/right, then B.
+1. Choose the page to fill: open the menu (Y twice), then left/right, then B.
 2. Open the menu again, choose Spellbook, and move to a spell. Press X, then the D-pad direction to put it on.
 3. Fill the pages like this, then go back to page 1:
 
@@ -88,7 +99,8 @@ Open them from the menu (Y twice), with `/access`, from the addon menu at the mi
 - **Turning speed**: how fast that turn is.
 - **Mark who I'm facing** and **Marker size**: the brackets and name. They work with the camera lock on or off.
 - **Y button**: off gives Y back to the game.
-- **Y opens the action wheel**: off, Y opens the menu at once, and in a fight it goes to the next ability page (1, 2, 3 and round again).
+- **Action wheel on Y**: off, Y opens the menu at once, and in a fight it goes to the next ability page (1, 2, 3 and round again).
+- **Y uses one action, hold to change** and **How long to hold**: the other way to use the wheel, described above.
 - **Show what Y does**: the text on screen. It can be dragged.
 
 ## Turning it off
@@ -110,6 +122,7 @@ If the game crashes, the settings are put back at the next normal logout with th
 - A window opened during combat may not get Y until the fight ends.
 - `/access lock` turns only the camera lock on or off.
 - A shoulder offset uses the game's experimental camera, so the addon closes the game's warning window about it.
+- While Y uses the hold setting, the game sees a held Y as the Alt key. A macro with `[mod:alt]` may notice.
 - You can't walk with the stick while the wheel is open, because the stick is pointing.
 - Typing in chat still needs a keyboard or voice typing.
 - If LT and RT buttons are added later, holding them reaches 8 more abilities each on every page.
