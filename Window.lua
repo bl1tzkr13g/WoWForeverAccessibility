@@ -4,7 +4,7 @@
 -- controller's targeting on this client.
 local _, ns = ...
 
-local ROW_HEIGHT, WIDTH = 36, 520
+local ROW_HEIGHT, WIDTH = 34, 520
 local window, rows, selected
 local held, heldFor   -- the D-pad direction held down, and for how long until it repeats
 
@@ -26,9 +26,10 @@ local ROWS = {
 	{ key = "turnSpeed", label = "Turning speed", show = function(v) return ("%.1f"):format(v) end },
 	{ key = "reticle", label = "Mark who I'm facing" },
 	{ key = "reticleSize", label = "Marker size", show = function(v) return ("%d"):format(v) end },
-	{ key = "yButton", label = "Y button" },
-	{ key = "wheel", label = "Action wheel on Y" },
-	{ key = "holdStyle", label = "Y uses one action, hold to change" },
+	{ key = "yButton", label = "Y button and wheels" },
+	{ key = "wheel", label = "Action wheels" },
+	{ key = "secondButton", label = "Second wheel (7 to =)", show = function(v) return ns.SecondName(v) end },
+	{ key = "holdStyle", label = "Press uses one action, hold to change" },
 	{ key = "holdTime", label = "How long to hold", show = function(v) return ("%.1f seconds"):format(v) end },
 	{ key = "reminder", label = "Show what Y does" },
 	{ key = "autoLoot", label = "Auto Loot" },
@@ -89,7 +90,7 @@ end
 
 local function MakeButton(row, text, x, width, onClick)
 	local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-	button:SetSize(width, 34)
+	button:SetSize(width, 32)
 	button:SetPoint("LEFT", x, 0)
 	button:SetText(text)
 	button:SetScript("OnClick", onClick)

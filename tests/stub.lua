@@ -25,7 +25,7 @@ pads, reloads = {}, 0
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
 C_UI = { Reload = function() reloads = reloads + 1 end }
 function SetUnitCursorTexture() return not npc.noIcon end
-C_GamePad = { GetAllDeviceIDs = function() return pads end, GetActiveDeviceID = function() return 1 end, ButtonBindingToIndex = function() return 3 end, GetDeviceMappedState = function() return { sticks = { stick }, buttons = { false, false, false, held.PAD4 or false } } end }
+C_GamePad = { GetAllDeviceIDs = function() return pads end, GetActiveDeviceID = function() return 1 end, ButtonBindingToIndex = function(k) return k == "PAD4" and 3 or 9 end, GetDeviceMappedState = function() return { sticks = { stick }, buttons = { false, false, false, held.PAD4 or false, false, false, false, false, false, held[temp.GamePadEmulateShift or 0] or false } } end }
 function ConsoleExec(c) console[#console+1] = c end
 C_Timer = { After = function(_, f) f() end }
 function print(t) printed[#printed+1] = t end
@@ -42,6 +42,7 @@ function GetBindingKey(c) local t = {} for k, v in pairs(bindings) do if v == c 
 function SetOverrideBindingClick(o, _, k, n) assert(not combat) bindCalls = bindCalls + 1 overrides[k] = n fire("UPDATE_BINDINGS") end
 function SetOverrideBinding(o, _, k, c) assert(not combat) o.keys = { k } overrides[k] = c fire("UPDATE_BINDINGS") end
 function ClearOverrideBindings(o) assert(not combat) if o.keys then overrides[o.keys[1]] = nil o.keys = nil return end for k, n in pairs(overrides) do if not k:find("^PAD") then overrides[k] = nil end end fire("UPDATE_BINDINGS") end
+function no() return false end
 inSecure = 0
 frames = {}
 npc, plates = nil, {}
@@ -85,7 +86,9 @@ strmatch = string.match
 inSecure = 0
 local function snippet(self, args, body, ...)
 	local f = assert(loadstring("return function(" .. args .. ") " .. body .. " end"))()
-	setfenv(f, { strmatch = strmatch, floor = math.floor, math = math, GetGamePadState = C_GamePad.GetDeviceMappedState })
+	setfenv(f, { strmatch = strmatch, floor = math.floor, math = math, GetGamePadState = C_GamePad.GetDeviceMappedState,
+		GetActionBarPage = C_ActionBar.GetActionBarPage, HasBonusActionBar = C_ActionBar.HasBonusActionBar, GetBonusBarIndex = C_ActionBar.GetBonusBarIndex,
+		HasVehicleActionBar = C_ActionBar.HasVehicleActionBar, GetVehicleBarIndex = C_ActionBar.GetVehicleBarIndex, HasOverrideActionBar = no, HasTempShapeshiftActionBar = no })
 	inSecure = inSecure + 1
 	local result = f(self, ...)
 	inSecure = inSecure - 1
@@ -99,7 +102,7 @@ function M:SetAttribute(n, v)
 	if body then snippet(self, "self,stateid,newstate", body, state, v) end
 end
 function M:GetAttribute(n) return self.attributes[n] end
-function M:RunAttribute(n) return snippet(self, "self", self.attributes[n]) end
+function M:RunAttribute(n, ...) return snippet(self, "self,...", self.attributes[n], ...) end
 function M:SetFrameRef(n, f) self.refs[n] = f end
 function M:GetFrameRef(n) return self.refs[n] end
 function M:ClearBindings() assert(inSecure > 0) for k in pairs(overrides) do if k:find("^PAD") then overrides[k] = nil end end end
@@ -132,9 +135,10 @@ change.scripts.OnClick = function(_, b) page = (page - 1 + (b == "RightButton" a
 inspect.scripts.OnClick = function() ran[#ran + 1] = "inspect" end
 GamepadMainActionBarFrame = { PageUnit = { PageTracker = { ChangePageButton = change }, GetCurrentPage = function() return page end,
 	actionBars = { topBar = { Right = { ActionButton2 = inspect } } } } }
-GamepadActionBarBindingUtil = { GetGamepadStorageSlotIndexFromPageAndPageUnitSlotID = function(p, s) return p * 10 + s end }
-actions = {}
-C_ActionBar = { HasAction = function(a) return actions[a] ~= nil end, GetActionTexture = function() return 1 end, GetActionText = function(a) return actions[a] end,
+actions, barPage, form, vehicle = {}, 1, false, false
+C_ActionBar = { GetActionBarPage = function() return barPage end, HasBonusActionBar = function() return form end, GetBonusBarIndex = function() return 7 end,
+	HasVehicleActionBar = function() return vehicle end, GetVehicleBarIndex = function() return 16 end, HasOverrideActionBar = no, HasTempShapeshiftActionBar = no,
+	HasAction = function(a) return actions[a] ~= nil end, GetActionTexture = function() return 1 end, GetActionText = function(a) return actions[a] end,
 	GetActionDisplayCount = function() return "" end, GetActionCooldownDuration = function() return {} end }
 function GetActionInfo(a) return "macro", a end
 -- the stick moved to x, y; with its direction buttons on, a crossing presses or releases one
@@ -158,21 +162,22 @@ function setCombat(on)
 end
 function GetRealmName() return "Realm" end
 -- Alt, also from a gamepad button that stands in for it
-function alt(on)
+function alt(on, state)
 	inSecure = inSecure + 1
-	driver[1]:SetAttribute("state-hold", on and "yes" or "no")
+	driver[1]:SetAttribute("state-" .. (state or "alt"), on and "yes" or "no")
 	inSecure = inSecure - 1
 end
 function press(k, seconds)
-	if temp.GamePadEmulateAlt == k then   -- the game's own tap or hold
+	local state = temp.GamePadEmulateAlt == k and "alt" or temp.GamePadEmulateShift == k and "shift"
+	if state then   -- the game's own tap or hold
 		seconds = seconds or 0.1
-		held[k] = true alt(true) tick(seconds)
+		held[k] = true alt(true, state) tick(seconds)
 		held[k] = nil
 		if seconds * 1000 <= tonumber(temp.GamePadEmulateTapWindowMs) then
 			local frame, button = (overrides[k] or ""):match("^CLICK ([^:]+):(.+)$")
 			if frame then _G[frame]:Click(button) _G[frame]:Click(button, true) end
 		end
-		alt(false) tick(0.1)
+		alt(false, state) tick(0.1)
 		return
 	end
 	local action = overrides[k] or "game"

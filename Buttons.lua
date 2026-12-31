@@ -2,9 +2,9 @@
 -- stick, triggers or held button combinations, using only the left stick, the
 -- D-pad, A, B, X, Y, LB and RB, one press at a time.
 --
--- Only Y is taken over (plus other buttons while something of ours is open). Y
--- opens the action wheel (Wheel.lua); out of combat a second Y, with nothing
--- picked, opens a menu whose rows are the game's own key binding commands. With
+-- Only Y and one more button are taken over (plus others while something of ours
+-- is open). They work the action wheels (Wheel.lua); out of combat a second Y, with
+-- nothing picked, opens a menu whose rows are the game's own key binding commands. With
 -- the wheel turned off, Y opens the menu at once, and in combat it turns the
 -- game's own action bar to its next page.
 -- The key changes are made by a secure header, so they also work in combat.
@@ -39,8 +39,9 @@ ns.header = header
 
 -- One place decides what every button does, from these attributes:
 -- state-combat, state-window (yes: a game window has the buttons,
--- off: the player or the game has this turned off), state-wheel (yes: Y opens
--- the wheel), and menu and wheel (1: open).
+-- off: the player or the game has this turned off), state-wheel (yes: the wheels
+-- are on), state-second (the second wheel's key, or none), menu (1: open) and wheel
+-- (0, or the one that's open).
 header:SetAttribute("update", [[
 	self:ClearBindings()
 	local combat = self:GetAttribute("state-combat") == "yes"
@@ -49,13 +50,14 @@ header:SetAttribute("update", [[
 	local free = window == "no" or (combat and window ~= "off")
 	if combat or not free then self:SetAttribute("menu", 0) end
 	if not free or not usesWheel then self:SetAttribute("wheel", 0) end
-	if self:GetAttribute("wheel") ~= 1 then self:SetAttribute("pending", 0) end
-	local wheel = self:GetAttribute("wheel") == 1
+	local wheel = self:GetAttribute("wheel") ~= 0
+	if not wheel then self:SetAttribute("pending", 0) end
+	local second = self:GetAttribute("state-second")
 	local stickCatcher = self:GetFrameRef("stickCatcher")
 	if wheel then stickCatcher:Show() else stickCatcher:Hide() end
 	if not free then return end
 	if wheel then
-		self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "y")
+		self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "first")
 		self:SetBindingClick(true, "PAD1", "WoWForeverAccessibilityWheel", "a")
 		self:SetBindingClick(true, "PAD2", "WoWForeverAccessibilityWheelKeys", "close")
 		self:SetBindingClick(true, "PAD3", "WoWForeverAccessibilityPage", "LeftButton")
@@ -63,11 +65,13 @@ header:SetAttribute("update", [[
 		self:SetBindingClick(true, "PADLSTICKRIGHT", "WoWForeverAccessibilityWheelKeys", "stick")
 		self:SetBindingClick(true, "PADLSTICKDOWN", "WoWForeverAccessibilityWheelKeys", "stick")
 		self:SetBindingClick(true, "PADLSTICKLEFT", "WoWForeverAccessibilityWheelKeys", "stick")
+		if second ~= "none" then self:SetBindingClick(true, second, "WoWForeverAccessibilityWheel", "second") end
 		return
 	end
 	if self:GetAttribute("menu") ~= 1 then
 		if usesWheel then
-			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "y")
+			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "first")
+			if second ~= "none" then self:SetBindingClick(true, second, "WoWForeverAccessibilityWheel", "second") end
 		elseif combat then
 			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityPage", "LeftButton")
 		else
@@ -160,7 +164,9 @@ function ns.WantsHold()
 end
 
 local function StyleState()
-	return ns.WantsHold() and C_CVar.GetCVar("GamePadEmulateAlt") == "PAD4" and "hold" or "press"
+	local second = ns.SecondKey()
+	return ns.WantsHold() and C_CVar.GetCVar("GamePadEmulateAlt") == "PAD4"
+		and (second == "none" or C_CVar.GetCVar("GamePadEmulateShift") == second) and "hold" or "press"
 end
 
 local function CurrentPage()
@@ -179,12 +185,12 @@ local function Setup()
 	for i, row in ipairs(ROWS) do header:SetAttribute("command" .. i, row[2]) end
 	header:SetAttribute("rows", #ROWS)
 	ns.SetupWheel()
-	ns.LoadCarry()
 	header:SetAttribute("state-style", StyleState())
 	header:SetAttribute("state-wheel", WheelState())
 	header:SetAttribute("state-window", WindowState())
 	RegisterStateDriver(header, "combat", "[combat] yes; no")
-	RegisterStateDriver(header, "hold", "[mod:alt] yes; no")
+	RegisterStateDriver(header, "alt", "[mod:alt] yes; no")
+	RegisterStateDriver(header, "shift", "[mod:shift] yes; no")
 end
 
 ---------------------------------------------------------------------------
@@ -239,9 +245,6 @@ reminder:SetScript("OnDragStop", function()
 end)
 reminder.text = reminder:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 reminder.text:SetPoint("CENTER")
-reminder.icon = reminder:CreateTexture(nil, "ARTWORK")
-reminder.icon:SetSize(34, 34)
-reminder.icon:SetPoint("RIGHT", reminder.text, "LEFT", -8, 0)
 reminder:Hide()
 
 local function PlaceReminder()
@@ -264,16 +267,10 @@ local function Show(elapsed)
 	end
 	reminder:SetShown(ns.Get("reminder") and ns.On("yButton") and ns.ControllerUI())
 	local does = header:GetAttribute("state-combat") == "yes" and "Y: next page" or "Y: menu"
-	if header:GetAttribute("state-wheel") == "yes" then does = "Y: action wheel" end
-	local icon
-	if header:GetAttribute("state-wheel") == "yes" and header:GetAttribute("state-style") == "hold" then
-		local name
-		name, icon = ns.CarriedAction()
-		does = ("Y: %s     Hold Y: change"):format(name)
+	if header:GetAttribute("state-wheel") == "yes" then does = ns.ButtonText(1)
+		if ns.SecondKey() ~= "none" then does = does .. "     " .. ns.ButtonText(2) end
 	end
-	reminder.icon:SetShown(icon ~= nil)
-	if icon then reminder.icon:SetTexture(icon) end
-	reminder.text:SetText(("%s     Ability page %d"):format(does, page))
+	reminder.text:SetText(("%s     D-pad page %d"):format(does, page))
 	ns.ShowWheel(elapsed, page)
 end
 
@@ -347,6 +344,7 @@ events:SetScript("OnUpdate", function(_, elapsed)
 			heldBefore = ns.WantsHold()
 			ns.HoldSettings()
 		end
+		ns.UpdateSecond()
 		local style = StyleState()
 		if header:GetAttribute("state-style") ~= style then header:SetAttribute("state-style", style) end
 		local wheel = WheelState()
