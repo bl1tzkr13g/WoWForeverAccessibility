@@ -33,7 +33,9 @@ if len(sys.argv) > 1:
         C_NamePlate.GetNamePlateForUnit C_NamePlate.GetNamePlates UnitExists UnitName UnitIsUnit UnitIsGameObject UnitIsInInteractRange
         UnitHasLootInteraction IsKeyDown SetUnitCursorTexture SetOverrideBinding C_GamePad.GetAllDeviceIDs C_UI.Reload C_AddOns.IsAddOnLoaded C_AddOns.GetAddOnEnableState
         C_ActionBar.HasAction C_ActionBar.GetActionTexture C_ActionBar.GetActionText C_ActionBar.GetActionDisplayCount C_ActionBar.GetActionCooldownDuration
-        GetActionInfo C_Spell.GetSpellName C_Item.GetItemNameByID C_GamePad.ButtonBindingToIndex GetRealmName""".split()
+        GetActionInfo C_Spell.GetSpellName C_Item.GetItemNameByID C_GamePad.ButtonBindingToIndex GetRealmName C_ActionBar.GetActionBarPage
+        C_ActionBar.HasBonusActionBar C_ActionBar.GetBonusBarIndex C_ActionBar.HasVehicleActionBar C_ActionBar.GetVehicleBarIndex C_ActionBar.HasOverrideActionBar
+        C_ActionBar.GetOverrideBarIndex C_ActionBar.HasTempShapeshiftActionBar C_ActionBar.GetTempShapeshiftBarIndex""".split()
     for c in calls: assert c.split(".")[-1] in code, c
     print(len(seen) + 1, "settings exist in the game; functions missing:", sorted(set(calls) - api))
 if len(sys.argv) > 2:
@@ -46,6 +48,7 @@ if len(sys.argv) > 2:
     assert 'SetParentKey("ChangePageButton")' in page and "PageUnitMixin:GetCurrentPage()" in page
     assert "PageUnit.actionBars.topBar.Right.ActionButton2" in (ui / "Blizzard_GamepadActionBars/MainActionBarFrame.lua").read_text()
     assert "InputBindingManager:IsOnlyCoreBindingSetActive()" in (ui / "Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua").read_text()
-    assert "GamepadActionBarBindingUtil.GetGamepadStorageSlotIndexFromPageAndPageUnitSlotID(" in (ui / "Blizzard_GamepadActionBars/ActionBindingUtil.lua").read_text()
-    assert "function ENV.GetGamePadState()" in (ui / "Blizzard_RestrictedAddOnEnvironment/RestrictedEnvironment.lua").read_text()
+    env = (ui / "Blizzard_RestrictedAddOnEnvironment/RestrictedEnvironment.lua").read_text()
+    for name in "GetGamePadState GetActionBarPage HasBonusActionBar GetBonusBarIndex HasVehicleActionBar GetVehicleBarIndex HasOverrideActionBar GetOverrideBarIndex HasTempShapeshiftActionBar GetTempShapeshiftBarIndex".split():
+        assert f"ENV.{name}" in env and f"{name}()" in src["Wheel.lua"], name
     print(len(commands), "menu commands and the action bar parts exist in the game")

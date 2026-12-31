@@ -21,6 +21,7 @@ ns.DEFAULTS = {
 	wheel = true,        -- Y opens the action wheel first (Wheel.lua)
 	holdStyle = false,   -- a press of Y uses the action it carries, a hold opens the wheel to change it
 	holdTime = 0.5,      -- seconds
+	secondButton = 1,    -- what opens the second wheel, from the list in Wheel.lua
 	reminder = true,     -- the text on screen that says what Y does
 }
 ns.LIMITS = {
@@ -30,6 +31,7 @@ ns.LIMITS = {
 	turnSpeed = { 0.2, 3, 0.1 },
 	reticleSize = { 40, 200, 10 },
 	holdTime = { 0.2, 2, 0.1 },
+	secondButton = { 0, 6, 1 },
 }
 
 local db = ns.DEFAULTS
@@ -167,7 +169,12 @@ local function Wanted()
 	end
 	if ns.WheelOpen() then w.GamePadStickAxisButtons = { "1" } end   -- see Wheel.lua
 	if ns.WantsHold() then
+		local second = ns.SecondKey()
 		w.GamePadEmulateAlt = { "PAD4" }
+		if second ~= "none" then
+			w.GamePadEmulateShift = { second }
+			if second == "PADLSHOULDER" then w.GamePadEmulateCtrl = { "none" } end   -- the game has LB there
+		end
 		w.GamePadEmulateTapWindowMs = { ("%d"):format(db.holdTime * 1000 + 0.5) }
 	end
 	return w
