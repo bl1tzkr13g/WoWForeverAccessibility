@@ -9,7 +9,7 @@ root = here.parent
 files = [l.strip() for l in (root / f"{NAME}.toc").read_text().splitlines() if l.strip().endswith(".lua")]
 src = {f: (root / f).read_text() for f in files}
 seen = set()
-for checks in ("checks_camera.lua", "checks_buttons.lua"):   # each in a fresh game
+for checks in ("checks_camera.lua", "checks_buttons.lua", "checks_quest.lua"):   # each in a fresh game
     lua = lupa.LuaRuntime()
     g = lua.globals()
     lua.execute((here / "stub.lua").read_text())
@@ -35,7 +35,7 @@ if len(sys.argv) > 1:
         C_ActionBar.HasAction C_ActionBar.GetActionTexture C_ActionBar.GetActionText C_ActionBar.GetActionDisplayCount C_ActionBar.GetActionCooldownDuration
         GetActionInfo C_Spell.GetSpellName C_Item.GetItemNameByID C_GamePad.ButtonBindingToIndex GetRealmName C_ActionBar.GetActionBarPage
         C_ActionBar.HasBonusActionBar C_ActionBar.GetBonusBarIndex C_ActionBar.HasVehicleActionBar C_ActionBar.GetVehicleBarIndex C_ActionBar.HasOverrideActionBar
-        C_ActionBar.GetOverrideBarIndex C_ActionBar.HasTempShapeshiftActionBar C_ActionBar.GetTempShapeshiftBarIndex""".split()
+        C_ActionBar.GetOverrideBarIndex C_ActionBar.HasTempShapeshiftActionBar C_ActionBar.GetTempShapeshiftBarIndex GetQuestID QuestGetAutoAccept""".split()
     for c in calls: assert c.split(".")[-1] in code, c
     print(len(seen) + 1, "settings exist in the game; functions missing:", sorted(set(calls) - api))
 if len(sys.argv) > 2:
@@ -55,8 +55,11 @@ if len(sys.argv) > 2:
         part = micro.split(f'<Button name="{button}"')[1].split("</Button>")[0]
         assert command.startswith("CLICK") or f'"commandName" value="{command}"' in part, button
         assert f"({button}" in order and f"\n{text} = " in strings, button
-    for atlas in re.findall(r'"((?:gamepad-radial|UI-HUD)-[\w-]+)"', src["Buttons.lua"]):
+    for atlas in re.findall(r'"((?:gamepad-radial|gamepad-xbox1|UI-HUD)-[\w-]+)"', src["Buttons.lua"] + src["Quest.lua"]):
         assert f'"{atlas.lower()}"' in atlases, atlas
+    quest = (ui / "Blizzard_UIPanels_Game/Mainline/QuestFrame.xml").read_text() + (ui / "Blizzard_UIPanels_Game/Mainline/QuestFrame.lua").read_text()
+    for name in set(re.findall(r"\bQuest(?:Frame|Detail|Reward|Progress|Greeting)\w*(?:Button|Panel|ScrollFrame)\b", src["Quest.lua"])):
+        assert name in quest, name
     page = (ui / "Blizzard_GamepadActionBars/PageUnit.lua").read_text()
     assert 'SetParentKey("ChangePageButton")' in page and "PageUnitMixin:GetCurrentPage()" in page
     assert "PageUnit.actionBars.topBar.Right.ActionButton2" in (ui / "Blizzard_GamepadActionBars/MainActionBarFrame.lua").read_text()

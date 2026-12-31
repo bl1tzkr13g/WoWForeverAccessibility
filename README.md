@@ -8,7 +8,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
 - **Menu**: press the Menu button (three lines) outside a fight for the game's own row of buttons, bags, map, these settings and more.
 - **A selects, B closes**: in the menu, the wheels, the settings and the game's windows and popups.
 
-**Status:** version 0.10.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
+**Status:** version 0.11.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -18,7 +18,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
    - **With GitHub's Download ZIP:** unzip it into `AddOns` and rename the folder from `WoWForeverAccessibility-main` to `WoWForeverAccessibility`. The game ignores the addon if the name doesn't match.
 4. Check that you have `AddOns\WoWForeverAccessibility\WoWForeverAccessibility.toc`, with no second folder in between.
 5. Start the game. The settings window opens the first time you log in. B closes it.
-6. In that window, choose **Turn on controller mode**. The game reloads. The Menu button, Y and the D-pad need this. It is the same as Options > Gameplay > Gamepad > Enable Gamepad UI.
+6. In that window, choose **Turn on controller mode**. The game reloads. The Menu button, Y and the D-pad need this. It is the same as Options > Gameplay > Gamepad > Enable Gamepad UI. If it's off while a controller is connected, a box at the top of the screen says so after you log in: A turns it on, B leaves it off.
 
 Settings from the older separate addons aren't carried over.
 
@@ -67,9 +67,13 @@ Each character keeps its own choices. The actions come from the bar and follow e
 A selects or accepts and B closes, cancels or declines, in the addon's menu, wheels and settings and in the game's quest, conversation, loot and popup windows. With nothing open, A jumps and X talks and uses things.
 
 - **Invites, trades, duels, summons, resurrections and other questions that pop up by themselves** are left without buttons by the game. The addon lets A and B answer them outside a fight, after they have been up for a moment, so that a jump doesn't answer them by accident. Text under the popup says when. When you die, A releases your spirit and B does nothing.
+- **Quest windows** work with controller mode on or off. As soon as one opens, A accepts, continues or completes, and B declines or closes. With controller mode off, A and B show on the buttons.
+- **Choosing a quest reward**: A does nothing until one is chosen. Pick with the D-pad, then press A. With controller mode on, the game marks the first reward, one press of A chooses it and the next completes the quest.
+- **Long quest text**: scroll with LB and RB. With controller mode off, use the D-pad.
+- **During a fight** the game doesn't let addons change buttons, so with controller mode off A and B don't answer quest windows then.
 - **Closing a quest with B** leaves it without accepting it, which is the same as declining.
 - **Choosing a role for a dungeon group** is the exception: A picks the role and X accepts. That is the game's own.
-- All of this needs controller mode. Without it the game's windows don't listen to the controller.
+- Apart from quest and conversation windows, all of this needs controller mode.
 
 ## The menu
 
@@ -110,7 +114,7 @@ Open them from the menu (Menu button, right, A), with `/access`, from the addon 
 - **Left stick turns me**: left/right turns you and the camera together. Off, the stick works as the game has it.
 - **Turning speed**: how fast that turn is.
 - **Mark who I'm facing** and **Marker size**: the brackets and name. They work with the camera lock on or off.
-- **Menu button, Y and D-pad**: off gives them back to the game, and A and B on popups too.
+- **Menu, Y, D-pad, A and B**: off gives all of them back to the game, in quest windows and popups too.
 - **D-pad action wheels**: off, the D-pad uses the game's own D-pad abilities.
 - **Hold time to open a wheel**: from 0.2 to 2 seconds.
 - **Show what the buttons do**: the text about Menu, Y and the wheels on screen. It can be dragged.

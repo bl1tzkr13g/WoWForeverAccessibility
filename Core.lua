@@ -164,6 +164,7 @@ local function Wanted()
 			w.SoftTargetInteractRange = { "20" }
 		end
 	end
+	if ns.On("yButton") then w.instantQuestText = { "1" } end   -- Accept waits for slowly written text
 	if ns.WheelOpen() then w.GamePadStickAxisButtons = { "1" } end   -- see Wheel.lua
 	if ns.WantsHold() then ns.AddHoldSettings(w) end
 	return w
@@ -294,10 +295,14 @@ local INTERACT = "INTERACTTARGET"
 local xOwner = CreateFrame("Frame")
 local xHeld = false
 
+function ns.Loaded() return ready end
+
 local function HasController()
 	local ok, ids = pcall(C_GamePad.GetAllDeviceIDs)
 	return ok and type(ids) == "table" and #ids > 0
 end
+
+ns.HasController = HasController
 
 local function UpdateX()
 	if InCombatLockdown() then return end
