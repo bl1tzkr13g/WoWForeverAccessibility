@@ -4,9 +4,10 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
 
 - **Camera lock**: the camera stays behind you, and the stick turns you both.
 - **Marker**: brackets show who you're facing, and X talks to them.
-- **Y button**: more abilities in a fight, and a big menu outside one.
+- **Action wheel**: press Y, point the stick at one of 8 actions, press Y or A to use it. It works in a fight.
+- **Menu**: press Y twice outside a fight for bags, quests, map and more.
 
-**Status:** version 0.5.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
+**Status:** version 0.6.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -31,17 +32,38 @@ Settings from the older separate addons aren't carried over.
 | D-pad | Your 4 abilities on this page | Move around |
 | A | Jump | Choose |
 | B | Stop casting, or clear the target | Close |
-| **Y, in combat** | **Next ability page** (3 pages, 12 abilities) | |
-| **Y, out of combat** | **The menu** | Depends on the window |
+| **Y** | **The action wheel** (8 more actions) | Depends on the window |
+| **Y again, out of combat** | **The menu** | |
 
-Only Y is changed. The rest are the game's own controls.
+Only Y is changed, plus other buttons while the wheel or menu is open. The rest are the game's own controls.
+
+## The action wheel
+1. Press Y. The wheel opens and the stick stops moving you.
+2. Point the stick at an action. It lights up and its name shows in the middle. You can let go of the stick: the choice stays.
+3. Press Y or A to use it. The wheel closes and the stick moves you again.
+
+Nothing has to be held. B closes the wheel without using anything. X changes the D-pad's ability page. If nothing is chosen, a second Y closes the wheel, and outside a fight also opens the menu.
+
+If you press Y while running, the stick is already pointing at something, so let go of it first if you want the menu.
+
+**If letting go of the stick in a fight loses the choice**, keep pointing while you press the button. That way doesn't depend on a game setting the addon couldn't test.
+
+## The menu
 
 In the menu, up/down chooses, A opens, B or Y closes, and left/right changes the ability page. It has auto-run, put the camera behind me, bags, quest log, map, character, spellbook, talents, professions, collections, target myself, follow my target, my target's options (trade, invite), moving to an open window, these settings, and the game menu.
 
 ## Setting up abilities
-1. Choose the page to fill: press Y, then left/right, then B.
-2. Press Y, choose Spellbook, and move to a spell. Press X, then the D-pad direction to put it on.
-3. Put the abilities used most on page 1. In combat, Y goes 1, 2, 3 and round again.
+1. Choose the page to fill: press Y twice for the menu, then left/right, then B.
+2. Open the menu again, choose Spellbook, and move to a spell. Press X, then the D-pad direction to put it on.
+3. Fill the pages like this, then go back to page 1:
+
+| Page | Where it is when playing |
+|---|---|
+| 1 | On the D-pad. Put the abilities used most here |
+| 2 | On the wheel's top, right, bottom and left, matching the D-pad directions |
+| 3 | On the wheel's diagonals: up is top right, right is bottom right, down is bottom left, left is top left |
+
+Items such as potions work too, if they are put on the action bar.
 
 ## Talking to NPCs
 1. Turn or walk until the NPC is in front of you. There is nothing to aim: the game picks someone in front of you, up to 20 yards away.
@@ -55,7 +77,7 @@ If two NPCs stand together, turn a little until the right name shows. Where the 
 To select someone without talking to them, set a key for "Accessibility: select who I'm facing" (Options > Key Bindings > AddOns), or put a macro on your action bar with the text `/click WoWForeverAccessibilitySelect`.
 
 ## Settings
-Open them from the Y menu, with `/access`, from the addon menu at the minimap, or with a key (Options > Key Bindings > AddOns). Up/down chooses, left/right changes, A presses, B closes.
+Open them from the menu (Y twice), with `/access`, from the addon menu at the minimap, or with a key (Options > Key Bindings > AddOns). Up/down chooses, left/right changes, A presses, B closes.
 
 - **Turn on controller mode**: needed for the Y button. To turn it off again, use the game's Options > Gameplay > Gamepad.
 - **Lock camera behind me**: on or off.
@@ -65,7 +87,8 @@ Open them from the Y menu, with `/access`, from the addon menu at the minimap, o
 - **Left stick turns me**: left/right turns you and the camera together. Off, the stick works as the game has it.
 - **Turning speed**: how fast that turn is.
 - **Mark who I'm facing** and **Marker size**: the brackets and name. They work with the camera lock on or off.
-- **Y: menu and ability pages**: off gives Y back to the game.
+- **Y button**: off gives Y back to the game.
+- **Y opens the action wheel**: off, Y opens the menu at once, and in a fight it goes to the next ability page (1, 2, 3 and round again).
 - **Show what Y does**: the text on screen. It can be dragged.
 
 ## Turning it off
@@ -87,6 +110,7 @@ If the game crashes, the settings are put back at the next normal logout with th
 - A window opened during combat may not get Y until the fight ends.
 - `/access lock` turns only the camera lock on or off.
 - A shoulder offset uses the game's experimental camera, so the addon closes the game's warning window about it.
+- You can't walk with the stick while the wheel is open, because the stick is pointing.
 - Typing in chat still needs a keyboard or voice typing.
 - If LT and RT buttons are added later, holding them reaches 8 more abilities each on every page.
 - `/access status` prints what the game accepted and what the buttons do, for reporting a problem.

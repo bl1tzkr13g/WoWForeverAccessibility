@@ -42,6 +42,7 @@ function GetBindingKey(c) local t = {} for k, v in pairs(bindings) do if v == c 
 function SetOverrideBindingClick(o, _, k, n) assert(not combat) bindCalls = bindCalls + 1 overrides[k] = n fire("UPDATE_BINDINGS") end
 function SetOverrideBinding(o, _, k, c) assert(not combat) o.keys = { k } overrides[k] = c fire("UPDATE_BINDINGS") end
 function ClearOverrideBindings(o) assert(not combat) if o.keys then overrides[o.keys[1]] = nil o.keys = nil return end for k, n in pairs(overrides) do if not k:find("^PAD") then overrides[k] = nil end end fire("UPDATE_BINDINGS") end
+inSecure = 0
 frames = {}
 npc, plates = nil, {}
 function UnitExists(u) assert(u == "softinteract") return npc ~= nil and not npc.object end
@@ -56,8 +57,11 @@ C_NamePlate = { GetNamePlateForUnit = function() return directPlate end, GetName
 local M = {}
 function M:SetScript(e, f) self.scripts[e] = f end
 function M:RegisterEvent(e) self.events[e] = true end
-function M:Show() self.shown = true end
-function M:Hide() local was = self.shown self.shown = false if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
+function M:Show() assert(not self.secure or not combat or inSecure > 0) self.shown = true end
+function M:RegisterForClicks(...) self.clicks = { ... } end
+function M:EnableGamePadStick(v) assert(not combat) self.stick = v end
+function M:CreateMaskTexture() return CreateFrame() end
+function M:Hide() assert(not self.secure or not combat or inSecure > 0) local was = self.shown self.shown = false if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
 function M:IsShown() return self.shown end
 function M:SetParent(p) self.parent = p end
 function M:SetColorTexture(r, g, b) self.color = { r, g, b } end
@@ -66,7 +70,7 @@ function M:SetShown(s) self.shown = s end
 function M:SetPropagateKeyboardInput(v) assert(not combat) self.propagate = v end
 function M:CreateTexture() return CreateFrame() end
 function M:CreateFontString() return CreateFrame() end
-for _, n in ipairs({"SetSize","SetPoint","SetFrameStrata","SetClampedToScreen","EnableMouse","SetMovable","RegisterForDrag","StartMoving","StopMovingOrSizing","SetBackdrop","EnableGamePadButton","SetAllPoints","ClearAllPoints","SetIgnoreParentScale","SetIgnoreParentAlpha","RegisterForClicks"}) do M[n] = function() end end
+for _, n in ipairs({"SetSize","SetPoint","SetFrameStrata","SetClampedToScreen","EnableMouse","SetMovable","RegisterForDrag","StartMoving","StopMovingOrSizing","SetBackdrop","EnableGamePadButton","SetAllPoints","ClearAllPoints","SetIgnoreParentScale","SetIgnoreParentAlpha","SetTexture","SetVertexColor","SetWidth","AddMaskTexture","SetSwipeTexture","SetSwipeColor","SetDrawEdge","SetCooldownFromDurationObject"}) do M[n] = function() end end
 function CreateFrame(_, name, _, template)
 	local f = setmetatable({ scripts = {}, events = {}, attributes = {}, refs = {}, shown = true,
 		secure = template and template:find("Secure") ~= nil }, { __index = M })
@@ -78,13 +82,14 @@ function tick(s) for _ = 1, math.floor(s / 0.05 + 0.5) do for _, f in ipairs(fra
 -- Secure frames: snippets run with nothing of the addon's reachable, and only
 -- they may change these frames or key overrides in combat.
 strmatch = string.match
-local inSecure = 0
+inSecure = 0
 local function snippet(self, args, body, ...)
 	local f = assert(loadstring("return function(" .. args .. ") " .. body .. " end"))()
-	setfenv(f, { strmatch = strmatch })
+	setfenv(f, { strmatch = strmatch, floor = math.floor, math = math, GetGamePadState = C_GamePad.GetDeviceMappedState })
 	inSecure = inSecure + 1
-	f(self, ...)
+	local result = f(self, ...)
 	inSecure = inSecure - 1
+	return result
 end
 function M:SetAttribute(n, v)
 	assert(not self.secure or inSecure > 0 or not combat, "blocked in combat")
@@ -94,15 +99,26 @@ function M:SetAttribute(n, v)
 	if body then snippet(self, "self,stateid,newstate", body, state, v) end
 end
 function M:GetAttribute(n) return self.attributes[n] end
-function M:RunAttribute(n) snippet(self, "self", self.attributes[n]) end
+function M:RunAttribute(n) return snippet(self, "self", self.attributes[n]) end
 function M:SetFrameRef(n, f) self.refs[n] = f end
 function M:GetFrameRef(n) return self.refs[n] end
 function M:ClearBindings() assert(inSecure > 0) for k in pairs(overrides) do if k:find("^PAD") then overrides[k] = nil end end end
 function M:SetBindingClick(p, k, n, b) assert(inSecure > 0 and p and _G[n]) overrides[k] = "CLICK " .. n .. ":" .. (b or "LeftButton") end
 function M:SetBinding(p, k, c) assert(inSecure > 0 and p) overrides[k] = c end
-function M:Click(b)
+function SecureHandlerSetFrameRef(f, n, r) assert(f.secure) f.refs[n] = r end
+function SecureHandlerWrapScript(f, script, h, pre) assert(f.secure and h.secure and script == "OnClick") f.wrap = pre end
+used = {}
+function M:Click(b, up)
+	local want = up and "AnyUp" or "AnyDown"
+	if self.clicks and self.clicks[1] ~= want and self.clicks[2] ~= want then return end
+	if self.wrap then
+		local new = snippet(self, "self,button,down", self.wrap, b, not up)
+		if new == false then return end
+		b = new or b
+	end
+	if self.attributes.type == "action" then used[#used + 1] = self.attributes.action end
 	if self.scripts.OnClick then self.scripts.OnClick(self, b) return end
-	if self.attributes._onclick then snippet(self, "self,button,down", self.attributes._onclick, b, true) end
+	if self.attributes._onclick then snippet(self, "self,button,down", self.attributes._onclick, b, not up) end
 	if self.attributes.type == "click" then self.attributes.clickbutton:Click(b) end
 end
 function RegisterStateDriver(f, state) assert(not combat) driver = { f, state } f:SetAttribute("state-" .. state, "no") end
@@ -116,6 +132,20 @@ change.scripts.OnClick = function(_, b) page = (page - 1 + (b == "RightButton" a
 inspect.scripts.OnClick = function() ran[#ran + 1] = "inspect" end
 GamepadMainActionBarFrame = { PageUnit = { PageTracker = { ChangePageButton = change }, GetCurrentPage = function() return page end,
 	actionBars = { topBar = { Right = { ActionButton2 = inspect } } } } }
+GamepadActionBarBindingUtil = { GetGamepadStorageSlotIndexFromPageAndPageUnitSlotID = function(p, s) return p * 10 + s end }
+actions = {}
+C_ActionBar = { HasAction = function(a) return actions[a] ~= nil end, GetActionTexture = function() return 1 end, GetActionText = function(a) return actions[a] end,
+	GetActionDisplayCount = function() return "" end, GetActionCooldownDuration = function() return {} end }
+function GetActionInfo(a) return "macro", a end
+-- the stick moved to x, y; with its direction buttons on, a crossing presses or releases one
+function point(x, y)
+	local function on(v) return v > 0.5 and 1 or v < -0.5 and -1 or 0 end
+	local changed = on(x) ~= on(stick.x) or on(y) ~= on(stick.y)
+	stick.x, stick.y = x, y
+	local click = (overrides.PADLSTICKUP or ""):match("^CLICK ([^:]+)")
+	if changed and click and temp.GamePadStickAxisButtons == "1" then _G[click]:Click("stick", x == 0 and y == 0) end
+	tick(0.05)
+end
 function getPage() return page end
 function setCombat(on)
 	if on then fire("PLAYER_REGEN_DISABLED") end
@@ -131,6 +161,10 @@ function press(k)
 	held[k] = true
 	local frame, button = action:match("^CLICK ([^:]+):(.+)$")
 	if frame then _G[frame]:Click(button) else ran[#ran + 1] = action if commands[action] then commands[action]() end end
-	tick(0.1) held[k] = nil tick(0.1)
+	tick(0.1) held[k] = nil
+	action = overrides[k] or "game"   -- the release goes by the keys as they are now
+	frame, button = action:match("^CLICK ([^:]+):(.+)$")
+	if frame then _G[frame]:Click(button, true) end
+	tick(0.1)
 end
 commands = { WFACCESS_SETTINGS = function() WoWForeverAccessibility_ToggleWindow() end }

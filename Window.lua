@@ -26,7 +26,8 @@ local ROWS = {
 	{ key = "turnSpeed", label = "Turning speed", show = function(v) return ("%.1f"):format(v) end },
 	{ key = "reticle", label = "Mark who I'm facing" },
 	{ key = "reticleSize", label = "Marker size", show = function(v) return ("%d"):format(v) end },
-	{ key = "yButton", label = "Y: menu and ability pages" },
+	{ key = "yButton", label = "Y button" },
+	{ key = "wheel", label = "Y opens the action wheel" },
 	{ key = "reminder", label = "Show what Y does" },
 	{ key = "autoLoot", label = "Auto Loot" },
 	{ press = function()
