@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: WoW Forever Accessibility
-## Notes: Play with one stick and a few buttons. Locks the camera behind you, marks who you are facing, and puts action wheels and a menu on Y. Settings: /access
-## Version: 0.8.0
+## Notes: Play with one stick and a few buttons. Locks the camera behind you, marks who you are facing, and puts action wheels on the D-pad and a menu on Y. Settings: /access
+## Version: 0.9.0
 ## SavedVariables: WoWForeverAccessibilityDB
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
 ## AddonCompartmentFunc: WoWForeverAccessibility_OnCompartmentClick

@@ -1,7 +1,7 @@
 local function eq(a, b, what) if a ~= b then error(("%s: got %s, wanted %s"):format(what, tostring(a), tostring(b)), 2) end end
 local function open() return WoWForeverAccessibilityHeader:GetAttribute("menu") == 1 end
 local function last() return ran[#ran] end
-local function none(what) for key, action in pairs(overrides) do if key:find("^PAD") then error(what .. ": " .. key .. " does " .. action, 2) end end end
+local function none(what) for key, action in pairs(overrides) do if key:find("PAD") then error(what .. ": " .. key .. " does " .. action, 2) end end end
 local function said(text) return table.concat(printed, "\n"):find(text, 1, true) ~= nil end
 -- controller mode off: hands off, and says why. The first login shows the settings.
 fire("ADDON_LOADED", "WoWForeverAccessibility") oldAddons.OneStick = true fire("PLAYER_ENTERING_WORLD") ns.Set("wheel", false) tick(2)
@@ -39,108 +39,95 @@ setCombat(false) eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", 
 setCombat(true) uiFocus = true setCombat(false) none("window after combat") uiFocus = false tick(0.1)
 ns.Set("reminder", false) tick(0.1) eq(WoWForeverAccessibilityReminder.shown, false, "reminder off") ns.Set("reminder", true)
 printed = {} SlashCmdList.WFACCESS("status") assert(said("Buttons ready") and said("PAD4 does: CLICK"), "status")
--- the wheels: Y has places 1 to 6 of the main bar, D-pad right has 7 to =
-ns.Set("wheel", true) tick(0.1)
+-- the D-pad: each direction carries one of three places of the main bar
+ns.Set("wheel", true) tick(0.2)
 local W, catcher = "CLICK WoWForeverAccessibilityWheel:", WoWForeverAccessibilityStickCatcher
-local function wheel() return WoWForeverAccessibilityHeader:GetAttribute("wheel") end
+local header, name, drawn = WoWForeverAccessibilityHeader, nil, nil
+local function wheel() return header:GetAttribute("wheel") end
 local function reminder(text) return WoWForeverAccessibilityReminder.text.text:find(text, 1, true) ~= nil end
+local KEYS, WORDS = { "PADDUP", "PADDRIGHT", "PADDDOWN", "PADDLEFT" }, { "up", "right", "down", "left" }
+local EMULATE = { "GamePadEmulateAlt", "GamePadEmulateShift", "GamePadEmulateCtrl" }
 local places = {}
-for i = 1, 6 do local a = math.rad((i - 1) * 60) places[i] = { math.sin(a), math.cos(a) } end
+for i = 1, 3 do local a = math.rad((i - 1) * 120) places[i] = { math.sin(a), math.cos(a) } end
 for i = 1, 192 do actions[i] = "spell " .. i end
-local KEYS = { "PAD4", "PADDRIGHT" }
-eq(overrides.PAD4, W .. "first", "Y opens the first") eq(overrides.PADDRIGHT, W .. "second", "D-pad right the second") for _, key in ipairs({ "PADDUP", "PADDDOWN", "PADDLEFT", "PADLSHOULDER" }) do eq(overrides[key], nil, key .. " is the game's") end
-eq(catcher.shown, false, "stick is free") eq(temp.GamePadStickAxisButtons, nil, "stick setting untouched") assert(reminder("Y: wheel 1 to 6") and reminder("D-pad right: wheel 7 to ="))
+local caught = catcher.scripts.OnGamePadStick
+for i, key in ipairs(KEYS) do eq(overrides[key], W .. i, key) end eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", "Y is the menu") for _, key in ipairs({ "PAD1", "PAD2", "PAD3", "PADLSHOULDER", "PADRSHOULDER" }) do eq(overrides[key], nil, key .. " is the game's") end
+eq(overrides["SHIFT-PADDRIGHT"], W .. "2", "also while it counts as Shift")
+for i, setting in ipairs(EMULATE) do eq(temp[setting], KEYS[i], "the game tells taps from holds") end eq(temp.GamePadEmulateTapWindowMs, "500", "half a second") assert(reminder("Y: menu"))
+eq(topBar.Left.alpha, 0, "the game's own D-pad icons make way") eq(WoWForeverAccessibilityPad.shown, true, "for ours")
+-- a press uses the first place from the start
+for w, key in ipairs(KEYS) do press(key) eq(used[#used], (w - 1) * 3 + 1, "first of its three") eq(wheel(), 0, "no wheel") end eq(#used, 4, "once each")
+-- holding, pointing, setting, using
+local function openWheel(w, fighting)
+	if fighting and w == 4 then press("PAD4") else press(KEYS[w], 0.8) end   -- left can't be timed in a fight: from Y
+	eq(wheel(), w, "opens " .. WORDS[w]) eq(WoWForeverAccessibilityWheelWindow.shown, true, "and stays") eq(catcher.shown, true, "stick held") eq(temp.GamePadStickAxisButtons, "1", "direction buttons on")
+	name = WoWForeverAccessibilityWheelWindow.name
+end
 for _, fighting in ipairs({ false, true }) do
-	setCombat(fighting)
+	setCombat(fighting) eq(reminder("Y: change an action"), fighting, "reminder")
 	for w, own in ipairs(KEYS) do
 		for i, place in ipairs(places) do
-			local action = (w - 1) * 6 + i
-			for _, key in ipairs({ own, "PAD1" }) do
-				-- point, let go, then press: works in combat through the stick's direction buttons
-				press(own) eq(wheel(), w, "open") eq(WoWForeverAccessibilityWheelWindow.shown, true, "drawn") eq(catcher.shown, true, "stick held")
-				eq(temp.GamePadStickAxisButtons, "1", "direction buttons on")
-				point(place[1], place[2]) eq(WoWForeverAccessibilityWheelWindow.name.text, "spell " .. action, "names the pick")
-				if i % 2 == 0 then point(0, 0) eq(WoWForeverAccessibilityWheelWindow.name.text, "spell " .. action, "keeps it") end
-				local before = #used press(key) eq(#used, before + 1, "used once") eq(used[#used], action, "the one pointed at")
-				eq(wheel(), 0, "closes") eq(WoWForeverAccessibilityWheelWindow.shown, false, "gone") eq(catcher.shown, false, "stick back")
-				eq(temp.GamePadStickAxisButtons, nil, "setting back") eq(overrides.PAD1, nil, "A back") eq(overrides.PADLSTICKUP, nil, "stick keys back") point(0, 0)
+			local action = (w - 1) * 3 + i
+			for _, set in ipairs({ own, "PAD1", "PAD4" }) do   -- the same button, A, or Y
+				openWheel(w, fighting) assert(name.text:find("D-pad " .. WORDS[w] .. " now: ", 1, true))
+				point(place[1], place[2]) if i % 2 == 0 then point(0, 0) end eq(name.text, "D-pad " .. WORDS[w] .. ": spell " .. action, "names the pick")
+				local before = #used press(set, i == 3 and 0.8 or nil) eq(#used, before, "setting doesn't use it") eq(wheel(), 0, "closes") eq(open(), false, "no menu") eq(catcher.shown, false, "stick back") eq(temp.GamePadStickAxisButtons, nil, "setting back") eq(overrides.PADLSTICKUP, nil, "stick keys back") point(0, 0)
+				press(own) eq(#used, before + 1, "a press uses it once") eq(used[#used], action, "the new one") eq(wheel(), 0, "no wheel")
 			end
 		end
-	end
-	-- without those buttons (if the game doesn't send them) a stick held at the press still works
-	press("PAD4") stick.y = -1 press("PAD1") eq(used[#used], 4, "read at the press") stick.y = 0
-	-- from one wheel to the other: the pick doesn't come along
-	local before = #used
-	press("PAD4") point(0, 1) point(0, 0) press("PADDRIGHT") eq(wheel(), 2, "switches") press("PAD1") eq(wheel(), 2, "nothing picked yet") point(0, -1) press("PAD1") eq(used[#used], 10, "the second wheel's") point(0, 0) eq(#used, before + 1, "once")
-	before = #used press("PADDRIGHT") press("PADDRIGHT") eq(wheel(), 0, "closes") eq(open(), false, "the menu is only on Y")
-	-- nothing picked, a nudge too small to count, and the last pick is forgotten
-	press("PAD4") point(0.2, 0.2) press("PAD1") eq(wheel(), 1, "A waits for a pick") press("PAD2") eq(wheel(), 0, "B closes") point(0, 0)
-	press("PAD4") press("PAD3") eq(getPage(), 2, "X: D-pad page") eq(wheel(), 1, "still open") press("PAD3") press("PAD3") press("PAD4")
-	eq(wheel(), 0, "second Y closes") eq(open(), not fighting, "and opens the menu, but not in combat") if open() then press("PADDRIGHT") eq(getPage(), 2, "D-pad right is the menu's there") press("PADDLEFT") press("PAD4") eq(open(), false, "Y closes the menu") end
-	eq(#used, before, "nothing used")
-	-- the bar the game would show: a form's, a vehicle's, another page
-	local function up() press("PADDRIGHT") point(0, 1) press("PAD1") point(0, 0) return used[#used] end
-	form = true eq(up(), 79, "form") vehicle = true eq(up(), 187, "vehicle") form, vehicle, barPage = false, false, 2 eq(up(), 19, "page 2") barPage = 1 eq(up(), 7, "page 1")
-end
--- it follows the bar
-actions[1] = "new spell" press("PAD4") point(0, 1) eq(WoWForeverAccessibilityWheelWindow.name.text, "new spell", "current") actions[1] = nil press("PAD2") press("PAD4") tick(0.2) eq(WoWForeverAccessibilityWheelWindow.name.text, "Empty", "empty") press("PAD2") point(0, 0) actions[1] = "spell 1"
--- combat starting or ending, and a game window, with a wheel open
-press("PAD4") setCombat(false) eq(wheel(), 1, "stays open") setCombat(true) eq(wheel(), 1, "both ways") setCombat(false)
-uiFocus = true tick(0.1) eq(wheel(), 0, "a game window closes it") none("window: wheel keys") eq(catcher.shown, false, "stick back") uiFocus = false tick(0.1)
--- the stick catcher: stops walking, but lets go through
-local caught = catcher.scripts.OnGamePadStick
-press("PAD4") eq(caught(catcher, "Movement", 0.5, 0), nil, "stops movement") eq(caught(catcher, "Movement", 0, 0), true, "letting go") eq(caught(catcher, "Camera", 1, 0), true, "other sticks") press("PAD2")
--- another second button, or none
-ns.Set("secondButton", 5) tick(0.1) eq(overrides.PADLSHOULDER, W .. "second", "LB") eq(overrides.PADDRIGHT, nil, "D-pad right given back") assert(reminder("LB: wheel 7 to ="))
-ns.Set("secondButton", 0) tick(0.1) eq(overrides.PADLSHOULDER, nil, "none") eq(overrides.PAD4, W .. "first", "Y still works") eq(reminder("7 to ="), false, "not mentioned") ns.Set("secondButton", 1) tick(0.1)
--- off with it open
-press("PAD4") SlashCmdList.WFACCESS("off") tick(0.1) eq(wheel(), 0, "addon off closes it") eq(catcher.shown, false, "stick back") eq(temp.GamePadStickAxisButtons, nil, "setting back") eq(next(overrides), nil, "keys back")
-SlashCmdList.WFACCESS("on") tick(0.1)
--- the hold style: a press uses what the button carries, a hold opens the wheel, the next press sets it
-eq(temp.GamePadEmulateAlt, nil, "not in the press style") ns.Set("holdStyle", true) tick(0.2)
-eq(temp.GamePadEmulateAlt, "PAD4", "the game tells taps from holds") eq(temp.GamePadEmulateShift, "PADDRIGHT", "for both") eq(temp.GamePadEmulateCtrl, nil, "LB left alone") eq(temp.GamePadEmulateTapWindowMs, "500", "half a second")
-local name = WoWForeverAccessibilityWheelWindow.name
-for _, fighting in ipairs({ false, true }) do
-	setCombat(fighting)
-	for w, own in ipairs(KEYS) do
-		local other = KEYS[3 - w]
-		for i, place in ipairs(places) do
-			local action = (w - 1) * 6 + i
-			press(own, 0.8) eq(wheel(), w, "a hold opens it") eq(WoWForeverAccessibilityWheelWindow.shown, true, "and it stays") assert(name.text:find("now:"))
-			point(place[1], place[2]) if i % 2 == 0 then point(0, 0) end eq(name.text, "spell " .. action, "names the pick")
-			local before = #used press(i % 3 == 0 and "PAD1" or own, i == 4 and 0.8 or nil) eq(#used, before, "setting doesn't use it") eq(wheel(), 0, "closes") point(0, 0)
-			assert(reminder(": |T1:28|t spell " .. action), "shows what it does now")
-			press(own) eq(#used, before + 1, "a press uses it once") eq(used[#used], action, "the new one") eq(wheel(), 0, "no wheel") eq(catcher.shown, false, "stick free")
-		end
-		-- the other button, pressed or held while this wheel is open
-		press(own, 0.8) press(other) eq(wheel(), 0, "a press of the other uses its own") press(own, 0.8) press(other, 0.8) eq(wheel(), 3 - w, "a hold of the other switches") press("PAD2")
+		-- B cancels, X and A alone do nothing, and a press with nothing picked closes
+		openWheel(w, fighting) point(0, 1) press("PAD3") eq(wheel(), w, "X does nothing") press("PAD2") eq(wheel(), 0, "B cancels") point(0, 0) press(own) eq(used[#used], w * 3, "and changes nothing")
+		openWheel(w, fighting) point(0.2, 0.2) press("PAD1") eq(wheel(), w, "A waits for a pick") point(0, 0) press(own) eq(wheel(), 0, "closes") press(own) eq(used[#used], w * 3, "unchanged")
+		-- from one wheel to another, with a press or a hold; the pick doesn't come along
+		for o, other in ipairs(KEYS) do if o ~= w then
+			for _, seconds in ipairs({ 0.1, 0.8 }) do
+				local before = #used openWheel(w, fighting) point(0, -1) point(0, 0) press(other, seconds) eq(wheel(), o, "switches to " .. WORDS[o]) press("PAD1") eq(wheel(), o, "nothing picked yet") press("PAD2") eq(#used, before, "nothing used")
+			end
+		end end
 		-- a short press while running: never drawn, never stops the character
-		local state = w == 1 and "alt" or "shift"
-		stick.y = 1 held[own] = true alt(true, state) tick(0.2) eq(WoWForeverAccessibilityWheelWindow.shown, false, "not drawn yet") eq(caught(catcher, "Movement", 0, 1), true, "still walking")
-		tick(0.4) eq(WoWForeverAccessibilityWheelWindow.shown, true, "drawn while held") eq(caught(catcher, "Movement", 0, 1), nil, "stopped") held[own] = nil alt(false, state) tick(0.1) stick.y = 0
-		press("PAD2") eq(wheel(), 0, "B closes") press(own) eq(used[#used], w * 6, "and changes nothing")
-		-- the keyboard's Alt and Shift are not the buttons
-		alt(true, state) tick(1) alt(false, state) eq(wheel(), 0, "keyboard " .. state)
-		-- a tap too quick for the game to report the hold key at all
-		local before = #used WoWForeverAccessibilityWheel:Click(w == 1 and "first" or "second") eq(#used, before + 1, "quick tap") eq(wheel(), 0, "no wheel")
-		press(own, 0.8) eq(wheel(), w, "and the next hold is a hold") press("PAD2")
-		-- nothing picked: the menu, from Y, outside a fight
-		press(own, 0.8) press(own) eq(wheel(), 0, "closes") eq(open(), w == 1 and not fighting, "menu") if open() then press("PAD4") eq(open(), false, "Y closes it") end
+		if w < 4 then
+			local state = ({ "alt", "shift", "ctrl" })[w]
+			stick.y = 1 held[own] = true alt(true, state) tick(0.2) eq(WoWForeverAccessibilityWheelWindow.shown, false, "not drawn yet") eq(caught(catcher, "Movement", 0, 1), true, "still walking")
+			tick(0.4) eq(WoWForeverAccessibilityWheelWindow.shown, true, "drawn while held") eq(caught(catcher, "Movement", 0, 1), nil, "stopped") eq(caught(catcher, "Movement", 0, 0), true, "letting go gets through") eq(caught(catcher, "Camera", 1, 0), true, "other sticks") held[own] = nil alt(false, state) tick(0.1) stick.y = 0 press("PAD2")
+			-- the keyboard's own keys are not the D-pad
+			alt(true, state) tick(1) alt(false, state) eq(wheel(), 0, "keyboard " .. state)
+			-- a tap too quick for the game to report the key at all
+			local before = #used WoWForeverAccessibilityWheel:Click(tostring(w)) WoWForeverAccessibilityWheel:Click(tostring(w), true) eq(#used, before + 1, "quick tap") eq(wheel(), 0, "no wheel") press(own, 0.8) eq(wheel(), w, "and the next hold is a hold") press("PAD2")
+		end
 	end
-	local mine = WoWForeverAccessibilityDB.carries["Me-Realm"] eq(mine[1] .. mine[2], "66", "remembered")
+	local mine = WoWForeverAccessibilityDB.dpad["Me-Realm"] eq(table.concat(mine), "3333", "remembered")
+	-- the bar the game would show: a form's, a vehicle's, another page
+	local function up() press("PADDUP") return used[#used] end
+	form = true eq(up(), 75, "form") vehicle = true eq(up(), 183, "vehicle") form, vehicle, barPage = false, false, 2 eq(up(), 15, "page 2") barPage = 1 eq(up(), 3, "page 1")
 end
-setCombat(false)
-uiFocus = true tick(0.2) eq(temp.GamePadEmulateAlt, nil, "a window has the buttons to itself") eq(temp.GamePadEmulateShift, nil, "both") eq(overrides.PAD4, nil, "given back") uiFocus = false tick(0.2) eq(temp.GamePadEmulateAlt, "PAD4", "and back")
-ns.Set("holdTime", 1.2) eq(temp.GamePadEmulateTapWindowMs, "1200", "hold time") press("PAD4", 0.8) eq(wheel(), 0, "0.8 is a press now") ns.Set("holdTime", 0.5)
-ns.Set("secondButton", 5) tick(0.2) eq(temp.GamePadEmulateShift, "PADLSHOULDER", "LB") eq(temp.GamePadEmulateCtrl, "none", "not Ctrl as well") press("PADLSHOULDER", 0.8) eq(wheel(), 2, "works") press("PAD2") ns.Set("secondButton", 0) tick(0.2) eq(temp.GamePadEmulateShift, nil, "none") eq(temp.GamePadEmulateCtrl, nil, "Ctrl back") press("PAD4", 0.8) eq(wheel(), 1, "Y alone") press("PAD2") ns.Set("secondButton", 1) tick(0.2)
-SlashCmdList.WFACCESS("off") tick(0.2) for _, setting in ipairs({ "GamePadEmulateAlt", "GamePadEmulateShift", "GamePadEmulateTapWindowMs" }) do eq(temp[setting], nil, "off puts back " .. setting) end eq(next(overrides), nil, "keys") SlashCmdList.WFACCESS("on") tick(0.2)
--- the game refuses the setting: the buttons still open the wheels
-for _, setting in ipairs({ "GamePadEmulateAlt", "GamePadEmulateShift" }) do
-	ns.Set("holdStyle", false) readonly[setting] = true ns.Set("holdStyle", true) tick(0.2) temp[setting] = nil
-	WoWForeverAccessibilityWheel:Click("first") eq(wheel(), 1, "press style instead") WoWForeverAccessibilityWheelKeys:Click("close") readonly[setting] = nil
-end
-ns.Set("holdStyle", false) tick(0.2) eq(temp.GamePadEmulateAlt, nil, "back to the press style") press("PAD4") eq(wheel(), 1, "opens at once") press("PAD2")
-ns.Set("wheel", false) tick(0.1) eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", "wheels off: straight to the menu") eq(overrides.PADDRIGHT, nil, "D-pad back")
+-- left, held in a fight, is used at once
+local before = #used press("PADDLEFT", 0.8) eq(#used, before + 1, "used") eq(wheel(), 0, "no wheel") setCombat(false)
+-- combat starting while left is held, and combat or a game window with a wheel open
+held.PADDLEFT = true WoWForeverAccessibilityWheel:Click("4") tick(0.2) setCombat(true) held.PADDLEFT = nil WoWForeverAccessibilityWheel:Click("4", true) eq(#used, before + 2, "still a press") eq(wheel(), 0, "no wheel") setCombat(false)
+press("PADDUP", 0.8) setCombat(true) eq(wheel(), 1, "stays open") setCombat(false) eq(wheel(), 1, "both ways")
+uiFocus = true tick(0.2) eq(wheel(), 0, "a game window closes it") none("window: every button given back") eq(catcher.shown, false, "stick back") for _, setting in ipairs(EMULATE) do eq(temp[setting], nil, "window: " .. setting) end uiFocus = false tick(0.2) eq(temp.GamePadEmulateAlt, "PADDUP", "and back")
+-- the menu needs the D-pad: plain presses, however slow
+press("PAD4") eq(open(), true, "Y: menu") tick(0.1) eq(temp.GamePadEmulateAlt, nil, "plain buttons") press("PADDDOWN", 0.8) press("PADDDOWN", 0.8) press("PADDRIGHT") eq(getPage(), 1, "no pages to turn") press("PAD1") eq(last(), "OPENALLBAGS", "A selects") press("PAD4") press("PAD2") eq(open(), false, "B closes") tick(0.2) eq(temp.GamePadEmulateAlt, "PADDUP", "taps and holds again")
+-- it follows the bar
+actions[3] = "new spell" press("PADDUP", 0.8) assert(name.text:find("new spell")) press("PAD2") actions[3] = nil press("PADDUP", 0.8) assert(name.text:find("Empty")) press("PAD2") actions[3] = "spell 3"
+ns.Set("holdTime", 1.2) eq(temp.GamePadEmulateTapWindowMs, "1200", "hold time") for _, key in ipairs(KEYS) do press(key, 0.8) eq(wheel(), 0, "0.8 is a press now") end ns.Set("holdTime", 0.5)
+-- the game refuses its settings: the addon times every direction itself
+for _, setting in ipairs(EMULATE) do readonly[setting] = true temp[setting] = nil end ns.Apply() tick(0.2)
+for w, key in ipairs(KEYS) do before = #used press(key) eq(#used, before + 1, "press") press(key, 0.8) eq(wheel(), w, "hold") press("PAD2") end
+for _, setting in ipairs(EMULATE) do readonly[setting] = nil end ns.Apply() tick(0.2) eq(temp.GamePadEmulateCtrl, "PADDDOWN", "taken again")
+-- popups that don't take the buttons: A accepts and B declines, after a moment
+local A, B = "CLICK WoWForeverAccessibilityAccept:LeftButton", "CLICK WoWForeverAccessibilityDecline:LeftButton"
+popupOpen("PARTY_INVITE", "Accept", "Decline") tick(1) eq(overrides.PAD1, nil, "A still jumps at first") tick(1) eq(overrides.PAD1, A, "then accepts") eq(WoWForeverAccessibilityPopupHint.text.text, "A: Accept     B: Decline", "says so") eq(WoWForeverAccessibilityPopupHint.shown, true, "on screen")
+press("PAD1") eq(answers[#answers], "PARTY_INVITE Accept", "accepted") eq(overrides.PAD1, nil, "A jumps again") eq(WoWForeverAccessibilityPopupHint.shown, false, "hint gone")
+popupOpen("TRADE", "Yes", "No") tick(2) press("PAD2") eq(answers[#answers], "TRADE No", "B declines") eq(overrides.PAD2, nil, "B back")
+popupOpen("DEATH", "Release", "Soulstone") tick(2) eq(overrides.PAD1, nil, "longer for this one") tick(1.2) eq(overrides.PAD1, A, "A releases") eq(overrides.PAD2, nil, "B is no answer here") popupClose() tick(0.1)
+popupOpen("DUEL_REQUESTED", "Accept", "Decline") held.PAD1 = true tick(3) eq(overrides.PAD1, nil, "not while A is held") held.PAD1 = nil tick(0.1) eq(overrides.PAD1, A, "once let go")
+press("PADDUP", 0.8) eq(overrides.PAD1, W .. "a", "a wheel has A") press("PAD2") eq(wheel(), 0, "and B") eq(#answers, 2, "the popup wasn't answered") press("PAD4") press("PAD2") eq(open(), false, "same for the menu") eq(#answers, 2, "nor there")
+setCombat(true) eq(overrides.PAD1, nil, "A jumps in a fight") setCombat(false) eq(overrides.PAD1, A, "and is back after") uiFocus = true tick(0.1) none("a window with the buttons") uiFocus = false popupClose() tick(0.1)
+popupOpen("ADDON_ACTION_FORBIDDEN", "Disable", "Ignore") tick(4) eq(overrides.PAD1, nil, "not a question to answer by accident") popupClose() tick(0.1)
+-- everything off, and the wheels alone
+press("PADDUP", 0.8) SlashCmdList.WFACCESS("off") tick(0.2) eq(wheel(), 0, "addon off closes it") eq(catcher.shown, false, "stick back") for _, setting in ipairs({ "GamePadEmulateAlt", "GamePadEmulateShift", "GamePadEmulateCtrl", "GamePadEmulateTapWindowMs", "GamePadStickAxisButtons" }) do eq(temp[setting], nil, "off puts back " .. setting) end eq(next(overrides), nil, "keys back") eq(topBar.Left.alpha, 1, "the game's icons back") eq(WoWForeverAccessibilityPad.shown, false, "ours gone") SlashCmdList.WFACCESS("on") tick(0.2)
+ns.Set("wheel", false) tick(0.2) for _, key in ipairs(KEYS) do eq(overrides[key], nil, "wheels off: " .. key) end eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", "Y stays") eq(temp.GamePadEmulateAlt, nil, "setting back") eq(topBar.Left.alpha, 1, "the game's icons")
 -- turned off, in and out of combat
 ns.Set("yButton", false) tick(0.1) none("Y turned off") setCombat(true) none("nor in combat") setCombat(false) ns.Set("yButton", true) tick(0.1) assert(overrides.PAD4)
 eq(overrides.HOME, "WoWForeverAccessibilityKeySink", "camera keys untouched by all this")

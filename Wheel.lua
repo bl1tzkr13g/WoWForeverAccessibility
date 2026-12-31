@@ -1,10 +1,8 @@
--- Wheel.lua: two action wheels, filled from the game's main action bar: Y has
--- places 1 to 6 and a second button has 7 to =. The stick points at an action. They
--- work in one of two styles, in and out of combat:
---   press: the button opens its wheel, the same button or A uses the action.
---   hold:  the button carries one action. A short press uses that one; a hold opens
---          the wheel, which stays open, and the next press puts the new action on
---          the button.
+-- Wheel.lua: the four D-pad directions as action buttons, each with a wheel of its
+-- own, filled from the game's main action bar: up has places 1 to 3, right 4 to 6,
+-- down 7 to 9 and left 0, - and =. A direction carries one of its three actions. A
+-- short press uses it. A hold opens the wheel, which stays open: the stick points,
+-- and the next press puts the new action on the direction.
 --
 -- The game lets only secure code pick an action in combat. So the stick is read
 -- and the action chosen by the snippets here, at the press; the drawing below
@@ -12,7 +10,7 @@
 local _, ns = ...
 
 local header = ns.header
-local SLOTS = 6
+local SLOTS = 3
 local LABELS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" }
 local PUSHED = 0.15   -- the square of how far the stick must be pushed (about 40%)
 
@@ -26,7 +24,7 @@ header:SetAttribute("aim", [[
 	local state = GetGamePadState()
 	local stick = state and state.sticks and state.sticks[1]
 	if stick and stick.x and stick.y and stick.x * stick.x + stick.y * stick.y >= ]] .. PUSHED .. [[ then
-		self:SetAttribute("pick", floor(math.deg(math.atan2(stick.x, stick.y)) / 60 + 0.5) % 6 + 1)
+		self:SetAttribute("pick", floor(math.deg(math.atan2(stick.x, stick.y)) / 120 + 0.5) % 3 + 1)
 	end
 	return self:GetAttribute("pick")
 ]])
@@ -47,111 +45,108 @@ header:SetAttribute("action", [[
 	elseif HasBonusActionBar() and page == 1 then
 		page = GetBonusBarIndex()
 	end
-	return (page - 1) * 12 + (wheel - 1) * 6 + place
+	return (page - 1) * 12 + (wheel - 1) * 3 + place
 ]])
 
--- Hold style. Snippets have no clock, but the game can tell a tap from a hold by
--- itself: a button that stands in for Alt or Shift (GamePadEmulateAlt/Shift) also
--- does its own job if it's let go within GamePadEmulateTapWindowMs. So Alt down is
--- Y down, the click on useButton is a tap, and Alt up without that click was a
--- hold. Shift is the same for the second button. "pending" is the time in between:
--- the wheel is open, but not drawn yet.
+-- Snippets have no clock, but the game can tell a tap from a hold by itself: a
+-- button that stands in for Alt, Shift or Ctrl (GamePadEmulateAlt...) also does its
+-- own job if it's let go within GamePadEmulateTapWindowMs. So for up, right and
+-- down: Alt, Shift or Ctrl down is the button down, the click on useButton is a
+-- tap, and the key up without that click was a hold.
+--
+-- There are only three such keys. Left is timed by the addon (ns.ShowWheel) out of
+-- combat; in combat, where that isn't allowed, it is used at once, and its wheel is
+-- reached from Y or from another wheel. The same goes for any direction for which
+-- the game doesn't take the setting ("native" isn't yes).
+--
+-- "pending" is the time before a press has become a hold: the wheel is open, but
+-- not drawn yet.
 header:SetAttribute("pending", 0)
-header:SetAttribute("carry1", 1)
-header:SetAttribute("carry2", 1)
+for i = 1, 4 do header:SetAttribute("carry" .. i, 1) end
 
--- A press while the wheel is open.
+-- A press while the wheel is open: set the action, or just close.
 header:SetAttribute("settle", [[
-	local wheel, pick = self:GetAttribute("wheel"), self:RunAttribute("aim")
+	local pick = self:RunAttribute("aim")
+	if pick ~= 0 then self:SetAttribute("carry" .. self:GetAttribute("wheel"), pick) end
 	self:SetAttribute("wheel", 0)
-	if pick ~= 0 then
-		self:SetAttribute("carry" .. wheel, pick)
-	elseif wheel == 1 and self:GetAttribute("state-combat") ~= "yes" then
-		self:SetAttribute("row", 1)
-		self:SetAttribute("menu", 1)
-	end
+	self:RunAttribute("update")
+]])
+header:SetAttribute("open", [[
+	local which, pending = ...
+	self:SetAttribute("pick", 0)
+	self:SetAttribute("pending", pending)
+	self:SetAttribute("wheel", which)
 	self:RunAttribute("update")
 ]])
 header:SetAttribute("held", [[
 	local which, down = ...
-	if self:GetAttribute("state-style") ~= "hold" then return end
+	if self:GetAttribute("state-wheel") ~= "yes" then return end
 	if down then
 		local state, index = GetGamePadState(), self:GetAttribute("index" .. which)
-		if index and state and state.buttons and state.buttons[index] == false then return end   -- the keyboard's Alt or Shift
+		if index and state and state.buttons and state.buttons[index] == false then return end   -- the keyboard's own key
+		if self:GetAttribute("menu") == 1 then return end
 		self:SetAttribute("tapped", 0)
+		self:SetAttribute("switched", 0)
 		self:SetAttribute("down", which)
-		if self:GetAttribute("wheel") ~= which and self:GetAttribute("menu") ~= 1 then
-			self:SetAttribute("pick", 0)
-			self:SetAttribute("pending", 1)
-			self:SetAttribute("wheel", which)
-			self:RunAttribute("update")
+		local wheel = self:GetAttribute("wheel")
+		if wheel == 0 then
+			self:RunAttribute("open", which, 1)
+		elseif wheel ~= which then
+			self:SetAttribute("switched", 1)
+			self:RunAttribute("open", which, 0)
 		end
 	elseif self:GetAttribute("down") == which then
 		self:SetAttribute("down", 0)
 		if self:GetAttribute("pending") == 1 then
 			self:SetAttribute("pending", 0)
-		elseif self:GetAttribute("wheel") == which and self:GetAttribute("tapped") ~= 1 then
+		elseif self:GetAttribute("wheel") == which and self:GetAttribute("tapped") ~= 1 and self:GetAttribute("switched") ~= 1 then
 			self:RunAttribute("settle")   -- a slow press counts too
 		end
+		self:SetAttribute("switched", 0)
 	end
 ]])
-header:SetAttribute("_onstate-alt", [[ self:RunAttribute("held", 1, newstate == "yes") ]])
-header:SetAttribute("_onstate-shift", [[
-	if self:GetAttribute("state-second") ~= "none" then self:RunAttribute("held", 2, newstate == "yes") end
-]])
-for _, state in ipairs({ "style", "second" }) do
-	header:SetAttribute("_onstate-" .. state, [[
-		self:SetAttribute("wheel", 0)
-		self:RunAttribute("update")
-	]])
+for which, state in ipairs({ "alt", "shift", "ctrl" }) do
+	header:SetAttribute("_onstate-" .. state, ([[ self:RunAttribute("held", %d, newstate == "yes") ]]):format(which))
 end
 
--- Y ("first"), the second button ("second") and A
+-- The D-pad ("1" to "4"), and Y ("y") and A ("a") while a wheel is open. In combat
+-- Y also opens one, for changing an action without a hold.
 local useButton = CreateFrame("Button", "WoWForeverAccessibilityWheel", UIParent, "SecureActionButtonTemplate")
-useButton:RegisterForClicks("AnyDown")
-useButton:SetAttribute("useOnKeyDown", true)
+useButton:RegisterForClicks("AnyDown", "AnyUp")
 useButton:SetAttribute("type", "action")
 SecureHandlerSetFrameRef(useButton, "header", header)
 SecureHandlerWrapScript(useButton, "OnClick", header, [[
 	local header = self:GetFrameRef("header")
-	local wheel = header:GetAttribute("wheel")
-	local which = button == "first" and 1 or button == "second" and 2 or 0
-	if header:GetAttribute("state-style") == "hold" then
-		local pending = header:GetAttribute("pending") == 1
-		if which == 0 then
-			if wheel ~= 0 and not pending and header:RunAttribute("aim") ~= 0 then header:RunAttribute("settle") end
-			return false
+	local wheel, pending = header:GetAttribute("wheel"), header:GetAttribute("pending") == 1
+	local which = tonumber(button)
+	if not which then
+		if not down or pending then return false end
+		if wheel == 0 then
+			if button == "y" then header:RunAttribute("open", 4, 0) end
+		elseif button == "y" or header:RunAttribute("aim") ~= 0 then
+			header:RunAttribute("settle")
 		end
+		return false
+	end
+	local native = header:GetAttribute("native" .. which) == "yes"
+	if down then
+		if header:GetAttribute("switched") == 1 then return false end
 		header:SetAttribute("tapped", 1)
-		if wheel == which and not pending then
+		if wheel ~= 0 and wheel ~= which then
+			header:RunAttribute("open", which, 0)
+			return false
+		elseif wheel == which and not pending then
 			header:RunAttribute("settle")
 			return false
+		elseif wheel == 0 and not native and header:GetAttribute("state-combat") ~= "yes" then
+			header:RunAttribute("open", which, 1)
+			return false
 		end
-		self:SetAttribute("action", header:RunAttribute("action", which, header:GetAttribute("carry" .. which)))
-		header:SetAttribute("wheel", 0)
-		header:RunAttribute("update")
-		return "LeftButton"
-	end
-	if which ~= 0 and wheel ~= which then   -- also straight from one wheel to the other
-		header:SetAttribute("pick", 0)
-		header:SetAttribute("wheel", which)
-		header:RunAttribute("update")
+	elseif native or not pending or wheel ~= which then
 		return false
 	end
-	if wheel == 0 then return false end
-	local pick = header:RunAttribute("aim")
-	if pick == 0 then
-		if which ~= 0 then
-			header:SetAttribute("wheel", 0)
-			if which == 1 and header:GetAttribute("state-combat") ~= "yes" then
-				header:SetAttribute("row", 1)
-				header:SetAttribute("menu", 1)
-			end
-			header:RunAttribute("update")
-		end
-		return false
-	end
-	self:SetAttribute("action", header:RunAttribute("action", wheel, pick))
+	self:SetAttribute("useOnKeyDown", down and true or false)
+	self:SetAttribute("action", header:RunAttribute("action", which, header:GetAttribute("carry" .. which)))
 	header:SetAttribute("wheel", 0)
 	header:RunAttribute("update")
 	return "LeftButton"
@@ -166,7 +161,7 @@ keys:SetAttribute("_onclick", [[
 	if header:GetAttribute("wheel") == 0 then return end
 	if button == "stick" then
 		header:RunAttribute("aim")
-	elseif down then
+	elseif down and button == "close" then
 		header:SetAttribute("wheel", 0)
 		header:RunAttribute("update")
 	end
@@ -201,8 +196,7 @@ local function Action(wheel, place)
 	return (page - 1) * 12 + (wheel - 1) * SLOTS + place
 end
 
--- The wheel the player sees, or nil: in the hold style, only once the button was
--- held long enough.
+-- The wheel the player sees, or nil: only once the button was held long enough.
 local pendingFor = 0
 function ns.WheelOpen()
 	local wheel = header:GetAttribute("wheel")
@@ -210,42 +204,44 @@ function ns.WheelOpen()
 	return wheel
 end
 
--- What can open the second wheel. The default is the button that costs least: with
--- both wheels, a D-pad direction is only an extra ability slot.
-local SECOND = {
-	[0] = { "none", "None" },
-	{ "PADDRIGHT", "D-pad right" }, { "PADDDOWN", "D-pad down" }, { "PADDLEFT", "D-pad left" }, { "PADDUP", "D-pad up" },
-	{ "PADLSHOULDER", "LB" }, { "PADRSHOULDER", "RB" },
-}
-function ns.SecondKey() return SECOND[ns.Get("secondButton")][1] end
-function ns.SecondName(value) return SECOND[value or ns.Get("secondButton")][2] end
+local KEYS = { "PADDUP", "PADDRIGHT", "PADDDOWN", "PADDLEFT" }
+local NAMES = { "Up", "Right", "Down", "Left" }
+local EMULATE = { "GamePadEmulateAlt", "GamePadEmulateShift", "GamePadEmulateCtrl" }
 
-local function SetIndex(which, key)
-	local index = key ~= "none" and C_GamePad.ButtonBindingToIndex(key)
-	index = index and index + 1 or nil
-	if header:GetAttribute("index" .. which) ~= index then header:SetAttribute("index" .. which, index) end
+-- The game settings behind the tap or hold, for Core.lua.
+function ns.AddHoldSettings(wanted)
+	for i, setting in ipairs(EMULATE) do wanted[setting] = { KEYS[i] } end
+	wanted.GamePadEmulateTapWindowMs = { ("%d"):format(ns.Get("holdTime") * 1000 + 0.5) }
 end
-function ns.UpdateSecond()   -- out of combat only
-	SetIndex(2, ns.SecondKey())
-	if header:GetAttribute("state-second") ~= ns.SecondKey() then header:SetAttribute("state-second", ns.SecondKey()) end
+
+function ns.UpdateNative()   -- out of combat only
+	for i, setting in ipairs(EMULATE) do
+		local native = ns.WantsHold() and C_CVar.GetCVar(setting) == KEYS[i] and "yes" or "no"
+		if header:GetAttribute("native" .. i) ~= native then header:SetAttribute("native" .. i, native) end
+	end
 end
 
 -- What the buttons carry is remembered for each character.
 local function Me() return UnitName("player") .. "-" .. GetRealmName() end
 function ns.SetupWheel()
-	SetIndex(1, "PAD4")
-	ns.UpdateSecond()
-	local mine = (ns.Get("carries") or {})[Me()] or { 1, 1 }
-	header:SetAttribute("carry1", mine[1])
-	header:SetAttribute("carry2", mine[2])
+	local mine = (ns.Get("dpad") or {})[Me()] or {}
+	for i, key in ipairs(KEYS) do
+		local index = C_GamePad.ButtonBindingToIndex(key)
+		header:SetAttribute("index" .. i, index and index + 1)
+		header:SetAttribute("carry" .. i, mine[i] or 1)
+	end
 end
 local function KeepCarries()
-	local one, two = header:GetAttribute("carry1"), header:GetAttribute("carry2")
-	local all = ns.Get("carries") or {}
-	local mine = all[Me()] or { 1, 1 }
-	if mine[1] == one and mine[2] == two then return end
-	all[Me()] = { one, two }
-	ns.Keep("carries", all)
+	local all = ns.Get("dpad") or {}
+	local mine = all[Me()] or {}
+	for i = 1, 4 do
+		local carry = header:GetAttribute("carry" .. i)
+		if (mine[i] or 1) ~= carry then
+			mine[i], all[Me()] = carry, mine
+			for j = 1, 4 do mine[j] = mine[j] or 1 end
+			ns.Keep("dpad", all)
+		end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -253,7 +249,7 @@ end
 ---------------------------------------------------------------------------
 
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local RADIUS, ICON = 165, 76
+local RADIUS, ICON = 150, 96
 local window, slots
 local shownWheel, shownPick, redrawIn = nil, 0, 0
 
@@ -266,6 +262,30 @@ local function Disc(parent, layer, level, size, r, g, b, a)
 	return disc
 end
 
+-- A round action icon with its cooldown and count.
+local function MakeSlot(parent, size)
+	local slot = CreateFrame("Frame", nil, parent)
+	slot:SetSize(size, size)
+	Disc(slot, "BACKGROUND", 2, size + 10, 0.55, 0.5, 0.42, 1)
+	Disc(slot, "BACKGROUND", 3, size + 2, 0.05, 0.05, 0.05, 1)
+	slot.icon = slot:CreateTexture(nil, "ARTWORK")
+	slot.icon:SetAllPoints()
+	local mask = slot:CreateMaskTexture()
+	mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(slot.icon)
+	slot.icon:AddMaskTexture(mask)
+	slot.cooldown = CreateFrame("Cooldown", nil, slot, "CooldownFrameTemplate")
+	slot.cooldown:SetAllPoints()
+	slot.cooldown:SetSwipeTexture(CIRCLE)
+	slot.cooldown:SetSwipeColor(0, 0, 0, 0.75)
+	slot.cooldown:SetDrawEdge(false)
+	slot.top = CreateFrame("Frame", nil, slot)   -- above the cooldown
+	slot.top:SetAllPoints()
+	slot.count = slot.top:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+	slot.count:SetPoint("BOTTOMRIGHT", -4, 4)
+	return slot
+end
+
 local function Build()
 	window = CreateFrame("Frame", "WoWForeverAccessibilityWheelWindow", UIParent)
 	window:SetSize(2 * RADIUS + ICON + 40, 2 * RADIUS + ICON + 40)
@@ -273,35 +293,17 @@ local function Build()
 	window:SetFrameStrata("HIGH")
 	Disc(window, "BACKGROUND", 0, 2 * RADIUS + ICON + 34, 0, 0, 0, 0.45)
 	window.name = window:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	window.name:SetPoint("CENTER", 0, 26)
-	window.name:SetWidth(2 * RADIUS - ICON - 40)
+	window.name:SetPoint("BOTTOM", window, "TOP", 0, 10)
+	window.name:SetWidth(460)
 	window.hint = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	window.hint:SetPoint("CENTER", 0, -34)
-	window.hint:SetWidth(2 * RADIUS - ICON - 40)
+	window.hint:SetPoint("CENTER")
+	window.hint:SetWidth(150)
 	slots = {}
 	for i = 1, SLOTS do
-		local slot = CreateFrame("Frame", nil, window)
 		local angle = math.rad((i - 1) * 360 / SLOTS)
-		slot:SetSize(ICON, ICON)
+		local slot = MakeSlot(window, ICON)
 		slot:SetPoint("CENTER", window, "CENTER", RADIUS * math.sin(angle), RADIUS * math.cos(angle))
 		slot.highlight = Disc(slot, "BACKGROUND", 1, ICON + 26, 1, 0.82, 0, 1)
-		Disc(slot, "BACKGROUND", 2, ICON + 10, 0.55, 0.5, 0.42, 1)
-		Disc(slot, "BACKGROUND", 3, ICON + 2, 0.05, 0.05, 0.05, 1)
-		slot.icon = slot:CreateTexture(nil, "ARTWORK")
-		slot.icon:SetAllPoints()
-		local mask = slot:CreateMaskTexture()
-		mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-		mask:SetAllPoints(slot.icon)
-		slot.icon:AddMaskTexture(mask)
-		slot.cooldown = CreateFrame("Cooldown", nil, slot, "CooldownFrameTemplate")
-		slot.cooldown:SetAllPoints()
-		slot.cooldown:SetSwipeTexture(CIRCLE)
-		slot.cooldown:SetSwipeColor(0, 0, 0, 0.75)
-		slot.cooldown:SetDrawEdge(false)
-		slot.top = CreateFrame("Frame", nil, slot)   -- above the cooldown
-		slot.top:SetAllPoints()
-		slot.count = slot.top:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
-		slot.count:SetPoint("BOTTOMRIGHT", -4, 4)
 		slot.label = slot.top:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 		slot.label:SetPoint("TOP", 0, 14)
 		slots[i] = slot
@@ -324,33 +326,59 @@ end
 
 local function Carried(wheel) return Action(wheel, header:GetAttribute("carry" .. wheel)) end
 
--- For the text on screen: what a button does now, with its icon.
-function ns.ButtonText(wheel)
-	local name = wheel == 1 and "Y" or ns.SecondName()
-	if header:GetAttribute("state-style") ~= "hold" then
-		return ("%s: wheel %s"):format(name, wheel == 1 and "1 to 6" or "7 to =")
-	end
-	local action = Carried(wheel)
-	local icon = C_ActionBar.HasAction(action) and ("|T%s:28|t "):format(C_ActionBar.GetActionTexture(action)) or ""
-	return ("%s: %s%s"):format(name, icon, ActionName(action))
-end
-
 -- Counts and cooldowns can be hidden from addons in combat. They may still be
 -- handed on to be drawn, so nothing here looks at them.
-local function DrawSlots(wheel)
-	for i, slot in ipairs(slots) do
-		local action = Action(wheel, i)
-		slot.label:SetText(LABELS[(wheel - 1) * SLOTS + i])
-		local filled = C_ActionBar.HasAction(action)
-		slot.icon:SetShown(filled)
-		slot.count:SetShown(filled)
-		slot.cooldown:SetShown(filled)
-		if filled then
-			slot.icon:SetTexture(C_ActionBar.GetActionTexture(action))
-			slot.count:SetText(C_ActionBar.GetActionDisplayCount(action))
-			pcall(slot.cooldown.SetCooldownFromDurationObject, slot.cooldown, C_ActionBar.GetActionCooldownDuration(action))
+local function DrawSlot(slot, action)
+	local filled = C_ActionBar.HasAction(action)
+	slot.icon:SetShown(filled)
+	slot.count:SetShown(filled)
+	slot.cooldown:SetShown(filled)
+	if filled then
+		slot.icon:SetTexture(C_ActionBar.GetActionTexture(action))
+		slot.count:SetText(C_ActionBar.GetActionDisplayCount(action))
+		pcall(slot.cooldown.SetCooldownFromDurationObject, slot.cooldown, C_ActionBar.GetActionCooldownDuration(action))
+	end
+end
+
+-- The game's bar shows its own D-pad abilities, which the D-pad doesn't use now. So
+-- that part of it is made see-through, and what each direction does is drawn there.
+local pad, faded, padIn = nil, nil, 0
+local ORDER = { 2, 3, 4, 1 }   -- the game counts left, up, right, down
+local function DrawPad(elapsed, unit)
+	local bars, group = unit and unit.actionBars, nil
+	if header:GetAttribute("state-wheel") == "yes" and header:GetAttribute("state-window") ~= "off" and bars then
+		for _, name in ipairs({ "possessBar", "stanceBar", "topBar" }) do
+			local bar = bars[name]
+			if not group and bar and bar.Left and bar:IsVisible() then group = bar.Left end
 		end
 	end
+	if faded and faded ~= group then
+		faded:SetAlpha(1)
+		faded = nil
+	end
+	if not group then
+		if pad then pad:Hide() end
+		return
+	end
+	if not pad then
+		pad = CreateFrame("Frame", "WoWForeverAccessibilityPad", UIParent)
+		pad:SetFrameStrata("MEDIUM")
+		pad:SetAllPoints()
+		for i = 1, 4 do pad[i] = MakeSlot(pad, 48) end
+	end
+	pad:Show()
+	if faded ~= group then
+		faded, padIn = group, 0
+		for i = 1, 4 do
+			pad[i]:ClearAllPoints()
+			pad[i]:SetPoint("CENTER", group["ActionButton" .. ORDER[i]], "CENTER")
+		end
+	end
+	group:SetAlpha(0)
+	padIn = padIn - elapsed
+	if padIn > 0 then return end
+	padIn = 0.1
+	for i = 1, 4 do DrawSlot(pad[i], Carried(i)) end
 end
 
 -- The snippet's own rule: where the stick points now, or else the kept pick.
@@ -358,18 +386,23 @@ local function Pick()
 	local ok, state = pcall(C_GamePad.GetDeviceMappedState)
 	local stick = ok and state and state.sticks and state.sticks[1]
 	if stick and stick.x and stick.y and stick.x * stick.x + stick.y * stick.y >= PUSHED then
-		local pick = math.floor(math.deg(math.atan2(stick.x, stick.y)) / 60 + 0.5) % SLOTS + 1
+		local pick = math.floor(math.deg(math.atan2(stick.x, stick.y)) / 120 + 0.5) % SLOTS + 1
 		if not InCombatLockdown() and header:GetAttribute("pick") ~= pick then header:SetAttribute("pick", pick) end
 		return pick
 	end
 	return header:GetAttribute("pick")
 end
 
-function ns.ShowWheel(elapsed, page)
-	pendingFor = header:GetAttribute("pending") == 1 and pendingFor + elapsed or 0
-	KeepCarries()
-	local holdStyle = header:GetAttribute("state-style") == "hold"
+function ns.ShowWheel(elapsed, unit)
+	local pending = header:GetAttribute("pending") == 1
+	pendingFor = pending and pendingFor + elapsed or 0
 	local wheel = ns.WheelOpen()
+	-- A direction the game doesn't time: held long enough.
+	if wheel and pending and not InCombatLockdown() and header:GetAttribute("native" .. wheel) ~= "yes" then
+		header:SetAttribute("pending", 0)
+	end
+	KeepCarries()
+	DrawPad(elapsed, unit)
 	local open = wheel ~= nil
 	if not open and not (window and window:IsShown()) then return end
 	if not window then
@@ -386,22 +419,18 @@ function ns.ShowWheel(elapsed, page)
 	redrawIn = redrawIn - elapsed
 	if redrawIn <= 0 then
 		redrawIn = 0.2
-		DrawSlots(wheel)
+		for i, slot in ipairs(slots) do
+			slot.label:SetText(LABELS[(wheel - 1) * SLOTS + i])
+			DrawSlot(slot, Action(wheel, i))
+		end
 	end
-	local pick, button = Pick(), wheel == 1 and "Y" or ns.SecondName()
+	local pick = Pick()
 	if pick ~= shownPick then
 		shownPick = pick
-		for i, slot in ipairs(slots) do
-			slot.highlight:SetShown(i == pick)
-		end
-		local idle = holdStyle and ("On %s now:\n%s"):format(button, ActionName(Carried(wheel))) or "Point with the stick"
-		window.name:SetText(pick == 0 and idle or ActionName(Action(wheel, pick)))
+		for i, slot in ipairs(slots) do slot.highlight:SetShown(i == pick) end
+		local direction = "D-pad " .. NAMES[wheel]:lower()
+		window.name:SetText(pick == 0 and ("%s now: %s"):format(direction, ActionName(Carried(wheel)))
+			or ("%s: %s"):format(direction, ActionName(Action(wheel, pick))))
+		window.hint:SetText(pick == 0 and "Point with\nthe stick\n\nB: close" or ("%s or A:\nset it\n\nB: cancel"):format(NAMES[wheel]))
 	end
-	local press = button .. " or A: use"
-	if holdStyle then press = ("%s or A: put it on %s"):format(button, button) end
-	if pick == 0 then
-		local menu = wheel == 1 and header:GetAttribute("state-combat") ~= "yes"
-		press = button .. (menu and ": menu" or ": close")
-	end
-	window.hint:SetText(("%s\nB: close\nX: D-pad page %d"):format(press, page))
 end
