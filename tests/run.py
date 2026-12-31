@@ -51,4 +51,8 @@ if len(sys.argv) > 2:
     env = (ui / "Blizzard_RestrictedAddOnEnvironment/RestrictedEnvironment.lua").read_text()
     for name in "GetGamePadState GetActionBarPage HasBonusActionBar GetBonusBarIndex HasVehicleActionBar GetVehicleBarIndex HasOverrideActionBar GetOverrideBarIndex HasTempShapeshiftActionBar GetTempShapeshiftBarIndex".split():
         assert f"ENV.{name}" in env and f"{name}()" in src["Wheel.lua"], name
+    popups = "".join(q.read_text() for q in (ui / "Blizzard_StaticPopup_Game").rglob("GameDialogDefs.lua"))
+    for name in re.findall(r"\b([A-Z_]{5,}) = [\d.]+,", src["Buttons.lua"].split("local ANSWERABLE = {")[1].split("}")[0]):
+        assert f'StaticPopupDialogs["{name}"]' in popups, name
+    assert "self.visiblePopups" in (ui / "Blizzard_StaticPopup/StaticPopupGamepad.lua").read_text() and "GameDialogMixin:GetButton2()" in (ui / "Blizzard_StaticPopup_Game/GameDialog.lua").read_text()
     print(len(commands), "menu commands and the action bar parts exist in the game")

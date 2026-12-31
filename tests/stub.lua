@@ -25,7 +25,7 @@ pads, reloads = {}, 0
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
 C_UI = { Reload = function() reloads = reloads + 1 end }
 function SetUnitCursorTexture() return not npc.noIcon end
-C_GamePad = { GetAllDeviceIDs = function() return pads end, GetActiveDeviceID = function() return 1 end, ButtonBindingToIndex = function(k) return k == "PAD4" and 3 or 9 end, GetDeviceMappedState = function() return { sticks = { stick }, buttons = { false, false, false, held.PAD4 or false, false, false, false, false, false, held[temp.GamePadEmulateShift or 0] or false } } end }
+C_GamePad = { GetAllDeviceIDs = function() return pads end, GetActiveDeviceID = function() return 1 end, ButtonBindingToIndex = function(k) return ({ PADDUP = 0, PADDRIGHT = 1, PADDDOWN = 2, PADDLEFT = 3 })[k] end, GetDeviceMappedState = function() return { sticks = { stick }, buttons = { held.PADDUP or false, held.PADDRIGHT or false, held.PADDDOWN or false, held.PADDLEFT or false } } end }
 function ConsoleExec(c) console[#console+1] = c end
 C_Timer = { After = function(_, f) f() end }
 function print(t) printed[#printed+1] = t end
@@ -66,12 +66,16 @@ function M:Hide() assert(not self.secure or not combat or inSecure > 0) local wa
 function M:IsShown() return self.shown end
 function M:SetParent(p) self.parent = p end
 function M:SetColorTexture(r, g, b) self.color = { r, g, b } end
+function M:SetAlpha(a) self.alpha = a end
+function M:SetEnabled(v) self.disabled = not v end
+function M:IsEnabled() return not self.disabled end
+function M:GetText() return self.text end
 function M:SetText(t) self.text = t end
 function M:SetShown(s) self.shown = s end
 function M:SetPropagateKeyboardInput(v) assert(not combat) self.propagate = v end
 function M:CreateTexture() return CreateFrame() end
 function M:CreateFontString() return CreateFrame() end
-for _, n in ipairs({"SetSize","SetPoint","SetFrameStrata","SetClampedToScreen","EnableMouse","SetMovable","RegisterForDrag","StartMoving","StopMovingOrSizing","SetBackdrop","EnableGamePadButton","SetAllPoints","ClearAllPoints","SetIgnoreParentScale","SetIgnoreParentAlpha","SetTexture","SetVertexColor","SetWidth","AddMaskTexture","SetSwipeTexture","SetSwipeColor","SetDrawEdge","SetCooldownFromDurationObject"}) do M[n] = function() end end
+for _, n in ipairs({"SetSize","SetPoint","SetFrameStrata","SetClampedToScreen","EnableMouse","SetMovable","RegisterForDrag","StartMoving","StopMovingOrSizing","SetBackdrop","EnableGamePadButton","SetAllPoints","ClearAllPoints","SetIgnoreParentScale","SetIgnoreParentAlpha","SetFrameLevel","SetTexture","SetVertexColor","SetWidth","AddMaskTexture","SetSwipeTexture","SetSwipeColor","SetDrawEdge","SetCooldownFromDurationObject"}) do M[n] = function() end end
 function CreateFrame(_, name, _, template)
 	local f = setmetatable({ scripts = {}, events = {}, attributes = {}, refs = {}, shown = true,
 		secure = template and template:find("Secure") ~= nil }, { __index = M })
@@ -86,7 +90,7 @@ strmatch = string.match
 inSecure = 0
 local function snippet(self, args, body, ...)
 	local f = assert(loadstring("return function(" .. args .. ") " .. body .. " end"))()
-	setfenv(f, { strmatch = strmatch, floor = math.floor, math = math, GetGamePadState = C_GamePad.GetDeviceMappedState,
+	setfenv(f, { strmatch = strmatch, tonumber = tonumber, floor = math.floor, math = math, GetGamePadState = C_GamePad.GetDeviceMappedState,
 		GetActionBarPage = C_ActionBar.GetActionBarPage, HasBonusActionBar = C_ActionBar.HasBonusActionBar, GetBonusBarIndex = C_ActionBar.GetBonusBarIndex,
 		HasVehicleActionBar = C_ActionBar.HasVehicleActionBar, GetVehicleBarIndex = C_ActionBar.GetVehicleBarIndex, HasOverrideActionBar = no, HasTempShapeshiftActionBar = no })
 	inSecure = inSecure + 1
@@ -105,7 +109,7 @@ function M:GetAttribute(n) return self.attributes[n] end
 function M:RunAttribute(n, ...) return snippet(self, "self,...", self.attributes[n], ...) end
 function M:SetFrameRef(n, f) self.refs[n] = f end
 function M:GetFrameRef(n) return self.refs[n] end
-function M:ClearBindings() assert(inSecure > 0) for k in pairs(overrides) do if k:find("^PAD") then overrides[k] = nil end end end
+function M:ClearBindings() assert(inSecure > 0) for k in pairs(overrides) do if k:find("PAD") then overrides[k] = nil end end end
 function M:SetBindingClick(p, k, n, b) assert(inSecure > 0 and p and _G[n]) overrides[k] = "CLICK " .. n .. ":" .. (b or "LeftButton") end
 function M:SetBinding(p, k, c) assert(inSecure > 0 and p) overrides[k] = c end
 function SecureHandlerSetFrameRef(f, n, r) assert(f.secure) f.refs[n] = r end
@@ -133,8 +137,10 @@ GamepadSharedUtility = { InputBindingManager = { IsOnlyCoreBindingSetActive = fu
 local page, change, inspect = 1, CreateFrame(), CreateFrame()
 change.scripts.OnClick = function(_, b) page = (page - 1 + (b == "RightButton" and -1 or 1)) % 3 + 1 end
 inspect.scripts.OnClick = function() ran[#ran + 1] = "inspect" end
+topBar = { IsVisible = function() return true end, Right = { ActionButton2 = inspect }, Left = CreateFrame() }
+for i = 1, 4 do topBar.Left["ActionButton" .. i] = CreateFrame() end
 GamepadMainActionBarFrame = { PageUnit = { PageTracker = { ChangePageButton = change }, GetCurrentPage = function() return page end,
-	actionBars = { topBar = { Right = { ActionButton2 = inspect } } } } }
+	actionBars = { topBar = topBar } } }
 actions, barPage, form, vehicle = {}, 1, false, false
 C_ActionBar = { GetActionBarPage = function() return barPage end, HasBonusActionBar = function() return form end, GetBonusBarIndex = function() return 7 end,
 	HasVehicleActionBar = function() return vehicle end, GetVehicleBarIndex = function() return 16 end, HasOverrideActionBar = no, HasTempShapeshiftActionBar = no,
@@ -150,6 +156,19 @@ function point(x, y)
 	if changed and click and temp.GamePadStickAxisButtons == "1" then _G[click]:Click("stick", x == 0 and y == 0) end
 	tick(0.05)
 end
+-- the game's popups that don't take the buttons
+GamepadMode = { PopupHandler = { visiblePopups = {} } }
+answers = {}
+function popupOpen(which, yes, no)
+	local d = CreateFrame()
+	d.which = which
+	local function button(text) local b = CreateFrame() b.text = text b.shown = text ~= nil b.scripts.OnClick = function() answers[#answers + 1] = which .. " " .. text popupClose() end return b end
+	local one, two = button(yes), button(no)
+	d.GetButton1, d.GetButton2 = function() return one end, function() return two end
+	GamepadMode.PopupHandler.visiblePopups = { d }
+	return d
+end
+function popupClose() GamepadMode.PopupHandler.visiblePopups = {} end
 function getPage() return page end
 function setCombat(on)
 	if on then fire("PLAYER_REGEN_DISABLED") end
@@ -168,7 +187,7 @@ function alt(on, state)
 	inSecure = inSecure - 1
 end
 function press(k, seconds)
-	local state = temp.GamePadEmulateAlt == k and "alt" or temp.GamePadEmulateShift == k and "shift"
+	local state = temp.GamePadEmulateAlt == k and "alt" or temp.GamePadEmulateShift == k and "shift" or temp.GamePadEmulateCtrl == k and "ctrl"
 	if state then   -- the game's own tap or hold
 		seconds = seconds or 0.1
 		held[k] = true alt(true, state) tick(seconds)
@@ -184,7 +203,7 @@ function press(k, seconds)
 	held[k] = true
 	local frame, button = action:match("^CLICK ([^:]+):(.+)$")
 	if frame then _G[frame]:Click(button) else ran[#ran + 1] = action if commands[action] then commands[action]() end end
-	tick(0.1) held[k] = nil
+	tick(seconds or 0.1) held[k] = nil
 	action = overrides[k] or "game"   -- the release goes by the keys as they are now
 	frame, button = action:match("^CLICK ([^:]+):(.+)$")
 	if frame then _G[frame]:Click(button, true) end

@@ -42,7 +42,7 @@ down(w, "PAD3") eq(w.propagate, true, "other buttons pass") down(w, "PAD2") eq(w
 combat = true slash("") eq(w.shown, false, "not in combat") combat = false slash("") eq(w.shown, true, "opens") fire("PLAYER_REGEN_DISABLED") eq(w.shown, false, "combat closes")
 -- unlock
 slash("lock") eq(temp.cameraYawMoveSpeed, nil, "mouse back") eq(temp.GamePadTankTurnSpeed, nil, "stick back") eq(temp.CameraFollowPitchSpeed, "0.5", "controller UI value back") eq(overrides.HOME, nil, "keys back") eq(overrides.MOUSEWHEELUP, nil, "wheel back")
-zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera") or name:find("^SoftTarget"), name) end
+zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera") or name:find("^SoftTarget") or name:find("^GamePadEmulate"), name) end
 WoWForeverAccessibility_ToggleLock() eq(temp.cameraYawMoveSpeed, "1", "locked again")
 -- reticle: settings, with and without the controller UI, and never the protected ones in combat
 padUI = false tick(0.6) eq(temp.SoftTargetInteract, "3", "on for keys") eq(temp.SoftTargetNameplateInteract, "1", "nameplate") eq(temp.SoftTargetInteractArc, "1", "arc")
