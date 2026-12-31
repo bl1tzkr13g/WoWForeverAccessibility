@@ -1,14 +1,14 @@
 # WoW Forever Accessibility
 
-One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB, RB and a D-pad, one press at a time. No right stick, triggers, mouse or held button combinations.
+One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB, RB, the Menu button and a D-pad, one press at a time. No right stick, triggers, mouse or held button combinations.
 
 - **Camera lock**: the camera stays behind you, and the stick turns you both.
 - **Marker**: brackets show who you're facing, and X talks to them.
 - **D-pad**: four action buttons filled from your action bar. A press uses the action, a hold opens a wheel to change it. They work in a fight.
-- **Menu**: press Y outside a fight for bags, quests, map and more.
+- **Menu**: press the Menu button (three lines) outside a fight for the game's own row of buttons, bags, map, these settings and more.
 - **A selects, B closes**: in the menu, the wheels, the settings and the game's windows and popups.
 
-**Status:** version 0.9.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
+**Status:** version 0.10.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -18,7 +18,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
    - **With GitHub's Download ZIP:** unzip it into `AddOns` and rename the folder from `WoWForeverAccessibility-main` to `WoWForeverAccessibility`. The game ignores the addon if the name doesn't match.
 4. Check that you have `AddOns\WoWForeverAccessibility\WoWForeverAccessibility.toc`, with no second folder in between.
 5. Start the game. The settings window opens the first time you log in. B closes it.
-6. In that window, choose **Turn on controller mode**. The game reloads. The Y button needs this. It is the same as Options > Gameplay > Gamepad > Enable Gamepad UI.
+6. In that window, choose **Turn on controller mode**. The game reloads. The Menu button, Y and the D-pad need this. It is the same as Options > Gameplay > Gamepad > Enable Gamepad UI.
 
 Settings from the older separate addons aren't carried over.
 
@@ -33,9 +33,10 @@ Settings from the older separate addons aren't carried over.
 | **D-pad** | **4 action buttons**: press to use, hold to change | Move around |
 | A | Jump | Choose |
 | B | Stop casting, or clear the target | Close |
-| **Y** | **The menu**. In a fight: change an action without holding | Depends on the window |
+| **Y** | Change an action without holding | Depends on the window |
+| **Menu** (three lines) | **The menu**. In a fight: the game menu | Depends on the window |
 
-Only Y and the D-pad are changed, plus other buttons while something is open. The rest are the game's own controls.
+Only Menu, Y and the D-pad are changed, plus other buttons while something is open. The rest are the game's own controls.
 
 ## The D-pad
 The 12 places of the normal action bar, 1 2 3 4 5 6 7 8 9 0 - =, are split between the four directions:
@@ -72,7 +73,12 @@ A selects or accepts and B closes, cancels or declines, in the addon's menu, whe
 
 ## The menu
 
-Press Y outside a fight. Up/down chooses, A opens, and B or Y closes. It has auto-run, put the camera behind me, bags, quest log, map, character, spellbook, talents, professions, collections, target myself, follow my target, my target's options (trade, invite), moving to an open window, these settings, and the game menu.
+Press the Menu button, the one with three lines, outside a fight. The D-pad chooses, A opens, and B or Menu closes. Up/down goes through everything, and left/right jumps between the two sides.
+
+- **Left side**: the game's own row of small buttons, with the same pictures, in the same order: character, professions, spellbook, talents, legacy, quest log, guild, group finder, collections, shop and game menu. It shows what the game shows, so one the game leaves out isn't there, and one you can't use yet is grey.
+- **Right side**: accessibility settings, bags, world map, auto-run, put the camera behind me, target myself, follow my target, my target's options (trade, invite), and moving to an open window.
+
+**The game menu**, with Options and Log Out, normally opens straight from the Menu button. It's now the last one on the left side. In a fight the Menu button still opens it directly.
 
 ## Changing what's on the bar
 The game hides the normal action bar in controller mode, so:
@@ -80,7 +86,7 @@ The game hides the normal action bar in controller mode, so:
 2. Drag spells and items onto the bar with a mouse, as usual.
 3. Turn controller mode on again in `/access`.
 
-The game also has 3 pages of separate abilities for the D-pad in controller mode. The D-pad doesn't use those while the wheels are on. Turn **D-pad action wheels** off to use them instead: then Y in a fight goes to the next page, and left/right in the menu does too.
+The game also has 3 pages of separate abilities for the D-pad in controller mode. The D-pad doesn't use those while the wheels are on. Turn **D-pad action wheels** off to use them instead: then Y goes to the next page.
 
 ## Talking to NPCs
 1. Turn or walk until the NPC is in front of you. There is nothing to aim: the game picks someone in front of you, up to 20 yards away.
@@ -94,9 +100,9 @@ If two NPCs stand together, turn a little until the right name shows. Where the 
 To select someone without talking to them, set a key for "Accessibility: select who I'm facing" (Options > Key Bindings > AddOns), or put a macro on your action bar with the text `/click WoWForeverAccessibilitySelect`.
 
 ## Settings
-Open them from the menu (Y), with `/access`, from the addon menu at the minimap, or with a key (Options > Key Bindings > AddOns). Up/down chooses, left/right changes, A presses, B closes.
+Open them from the menu (Menu button, right, A), with `/access`, from the addon menu at the minimap, or with a key (Options > Key Bindings > AddOns). Up/down chooses, left/right changes, A presses, B closes.
 
-- **Turn on controller mode**: needed for the Y button. To turn it off again, use the game's Options > Gameplay > Gamepad.
+- **Turn on controller mode**: needed for the Menu button, Y and the D-pad. To turn it off again, use the game's Options > Gameplay > Gamepad.
 - **Lock camera behind me**: on or off.
 - **Distance**: 3 to 39 yards.
 - **Pitch**: 0 (level) to 45 degrees (looking down). The camera eases to it as you walk.
@@ -104,14 +110,14 @@ Open them from the menu (Y), with `/access`, from the addon menu at the minimap,
 - **Left stick turns me**: left/right turns you and the camera together. Off, the stick works as the game has it.
 - **Turning speed**: how fast that turn is.
 - **Mark who I'm facing** and **Marker size**: the brackets and name. They work with the camera lock on or off.
-- **Y button and D-pad**: off gives both back to the game, and A and B on popups too.
+- **Menu button, Y and D-pad**: off gives them back to the game, and A and B on popups too.
 - **D-pad action wheels**: off, the D-pad uses the game's own D-pad abilities.
 - **Hold time to open a wheel**: from 0.2 to 2 seconds.
-- **Show what Y does**: the text about Y and the wheels on screen. It can be dragged.
+- **Show what the buttons do**: the text about Menu, Y and the wheels on screen. It can be dragged.
 
 ## Turning it off
 
-**Turn the whole addon off** in the settings (press it twice), or type `/access off`. Everything goes back to how it was: camera, camera distance, stick turning, keys, X and Y, the marker, and Auto Loot. If the addon turned on controller mode, that goes back too, which reloads the game. `/access on` brings it all back.
+**Turn the whole addon off** in the settings (press it twice), or type `/access off`. Everything goes back to how it was: camera, camera distance, stick turning, keys, X, Y and Menu, the marker, and Auto Loot. If the addon turned on controller mode, that goes back too, which reloads the game. `/access on` brings it all back.
 
 **Unticking it in the game's AddOns list** also works, because the addon puts settings back every time you log out or reload. Two things can stay:
 - **Controller mode**, if you untick the addon on the character select screen, where it can't run. Turn it off in Options > Gameplay > Gamepad, or use `/access off` first.
@@ -125,7 +131,7 @@ If the game crashes, the settings are put back at the next normal logout with th
 - With "Left stick turns me" on, the stick doesn't sidestep.
 - The camera still moves in when a wall is behind you.
 - The menu and settings don't open in combat. `/access distance 20`, `pitch 20`, `shoulder 1.5` and `turn 0.8` do work.
-- A window opened during combat may not get Y until the fight ends.
+- A window opened during combat may not get Y and Menu until the fight ends.
 - `/access lock` turns only the camera lock on or off.
 - A shoulder offset uses the game's experimental camera, so the addon closes the game's warning window about it.
 - While they are held, the game sees up as the Alt key, right as Shift and down as Ctrl. A macro with `[mod:alt]`, `[mod:shift]` or `[mod:ctrl]` may notice. LB and LT, which normally stand for Ctrl and Shift, don't while the wheels are on.

@@ -109,7 +109,7 @@ for which, state in ipairs({ "alt", "shift", "ctrl" }) do
 	header:SetAttribute("_onstate-" .. state, ([[ self:RunAttribute("held", %d, newstate == "yes") ]]):format(which))
 end
 
--- The D-pad ("1" to "4"), and Y ("y") and A ("a") while a wheel is open. In combat
+-- The D-pad ("1" to "4"), and Y ("y") and A ("a") while a wheel is open.
 -- Y also opens one, for changing an action without a hold.
 local useButton = CreateFrame("Button", "WoWForeverAccessibilityWheel", UIParent, "SecureActionButtonTemplate")
 useButton:RegisterForClicks("AnyDown", "AnyUp")

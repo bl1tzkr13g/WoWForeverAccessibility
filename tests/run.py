@@ -40,10 +40,23 @@ if len(sys.argv) > 1:
     print(len(seen) + 1, "settings exist in the game; functions missing:", sorted(set(calls) - api))
 if len(sys.argv) > 2:
     ui = pathlib.Path(sys.argv[2]) / "Interface" / "AddOns"
-    bindings = "".join(p.read_text() for p in (ui / "Blizzard_FrameXML/Bindings_Camelot.xml", ui / "Blizzard_Gamepad/Bindings.xml", root / "Bindings.xml"))
-    commands = re.findall(r'^\t\{ ".*", "([A-Z0-9_]+)" \}', src["Buttons.lua"], re.M)
+    bindings = "".join(p.read_text() for p in (ui / "Blizzard_FrameXML/Bindings_Camelot.xml", ui / "Blizzard_GroupFinder_VanillaStyle/Bindings.xml", ui / "Blizzard_Gamepad/Bindings.xml", root / "Bindings.xml"))
+    commands = re.findall(r'^\t\{ ".*?", (?:"[A-Z_]+", )?"([A-Z0-9_]+)"', src["Buttons.lua"], re.M)
+    commands.remove("BLIZZARD_STORE")   # a label: the shop has no command, so its button is pressed
     missing = [c for c in commands if f'name="{c}"' not in bindings]
     assert len(commands) > 10 and not missing, missing
+    micro = (ui / "Blizzard_MicroMenu/Mainline/MainMenuBarMicroButtons.xml").read_text()
+    order = (ui / "Blizzard_MicroMenu/Camelot/MicroMenuContainerOverrides.lua").read_text()
+    strings = (res / "GlobalStrings/enUS.lua").read_text()
+    atlases = (res / "AtlasInfo.lua").read_text().lower()
+    small = re.findall(r'^\t\{ "(\w+MicroButton)", "(\w+)", "([^"]+)"', src["Buttons.lua"], re.M)
+    assert len(small) == 11
+    for button, text, command in small:
+        part = micro.split(f'<Button name="{button}"')[1].split("</Button>")[0]
+        assert command.startswith("CLICK") or f'"commandName" value="{command}"' in part, button
+        assert f"({button}" in order and f"\n{text} = " in strings, button
+    for atlas in re.findall(r'"((?:gamepad-radial|UI-HUD)-[\w-]+)"', src["Buttons.lua"]):
+        assert f'"{atlas.lower()}"' in atlases, atlas
     page = (ui / "Blizzard_GamepadActionBars/PageUnit.lua").read_text()
     assert 'SetParentKey("ChangePageButton")' in page and "PageUnitMixin:GetCurrentPage()" in page
     assert "PageUnit.actionBars.topBar.Right.ActionButton2" in (ui / "Blizzard_GamepadActionBars/MainActionBarFrame.lua").read_text()

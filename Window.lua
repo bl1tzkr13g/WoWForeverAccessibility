@@ -26,10 +26,10 @@ local ROWS = {
 	{ key = "turnSpeed", label = "Turning speed", show = function(v) return ("%.1f"):format(v) end },
 	{ key = "reticle", label = "Mark who I'm facing" },
 	{ key = "reticleSize", label = "Marker size", show = function(v) return ("%d"):format(v) end },
-	{ key = "yButton", label = "Y button and D-pad" },
+	{ key = "yButton", label = "Menu button, Y and D-pad" },
 	{ key = "wheel", label = "D-pad action wheels" },
 	{ key = "holdTime", label = "Hold time to open a wheel", show = function(v) return ("%.1f seconds"):format(v) end },
-	{ key = "reminder", label = "Show what Y does" },
+	{ key = "reminder", label = "Show what the buttons do" },
 	{ key = "autoLoot", label = "Auto Loot" },
 	{ press = function()
 			if ns.Get("on") and not sure then   -- one stray press mustn't strand the player
