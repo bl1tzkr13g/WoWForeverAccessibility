@@ -36,7 +36,7 @@ readonly.cameraTerrainTilt = true temp.cameraTerrainTilt = nil saved.cameraTerra
 local said = table.concat(printed, "\n") assert(said:find("refused these settings: cameraTerrainTilt"), said) readonly.cameraTerrainTilt = nil
 -- window from the D-pad
 local w = WoWForeverAccessibilitySettings local down, up = w.scripts.OnGamePadButtonDown, w.scripts.OnGamePadButtonUp
-slash("reset") down(w, "PADDDOWN") eq(w.propagate, false, "ours") down(w, "PADDRIGHT") eq(ns.Get("distance"), 16, "D-pad changes")
+slash("reset") down(w, "PADDDOWN") eq(w.propagate, false, "ours") down(w, "PADDDOWN") down(w, "PADDRIGHT") eq(ns.Get("distance"), 16, "D-pad changes")
 tick(1) assert(ns.Get("distance") > 18, "holding repeats") up(w, "PADDRIGHT") local d = ns.Get("distance") tick(1) eq(ns.Get("distance"), d, "stops")
 down(w, "PAD3") eq(w.propagate, true, "other buttons pass") down(w, "PAD2") eq(w.shown, false, "B closes")
 combat = true slash("") eq(w.shown, false, "not in combat") combat = false slash("") eq(w.shown, true, "opens") fire("PLAYER_REGEN_DISABLED") eq(w.shown, false, "combat closes")
@@ -59,10 +59,24 @@ tick(0.2) eq(say.shown, true, "prompt") eq(say.name.text, "Marshal McBride", "na
 npc.near = true tick(0.2) eq(say.hint.text, "Press <PAD3> to talk", "near")
 npc.loot = true tick(0.2) eq(say.hint.text, "Press <PAD3> to loot", "loot") npc.loot = nil
 npc.object = true tick(0.2) eq(say.hint.text, "Press <PAD3> to use", "object") npc.object = nil
-padUI = false tick(0.2) assert(say.hint.text:find("Set a key"), say.hint.text) bindings.F = "INTERACTTARGET" tick(0.2) eq(say.hint.text, "Press <F> to talk", "key")
-plates = {} tick(0.2) eq(mark.shown, false, "no nameplate") eq(say.shown, true, "still the name") plates = { his } tick(0.2) eq(mark.shown, true, "back")
+padUI = false tick(0.2) assert(say.hint.text:find("Turn on controller mode"), say.hint.text) bindings.F = "INTERACTTARGET" tick(0.2) eq(say.hint.text, "Press <F> to talk", "key")
+plates = {} tick(0.2) eq(mark.parent, say, "no nameplate: on the prompt") eq(say.shown, true, "still the name") plates = { his } tick(0.2) eq(mark.shown, true, "back")
 QuestFrame = CreateFrame() tick(0.2) eq(say.shown, false, "quiet while talking") QuestFrame:Hide() tick(0.2) eq(say.shown, true, "after")
 issecretvalue = function(v) return v == "hidden" end npc.name = "hidden" tick(0.2) eq(say.name.text, "hidden", "hidden name passed on unread") issecretvalue = nil
 npc = nil tick(0.2) eq(say.shown, false, "gone") eq(mark.shown, false, "gone")
 npc = { name = "X", token = "nameplate2", near = true } slash("reticle") tick(0.2) eq(say.shown, false, "off") eq(mark.shown, false, "off")
 eq(WoWForeverAccessibilitySelect.attributes.type, "target", "select") eq(WoWForeverAccessibilitySelect.attributes.unit, "softinteract", "select who")
+
+-- quest boards: no nameplate, so the game's own icon over them, and ours in brackets on the prompt
+slash("reticle") tick(0.6) eq(temp.SoftTargetIconGameObject, "1", "icon over objects") eq(temp.SoftTargetLowPriorityIcons, "1", "also under a quest mark") eq(temp.SoftTargetWorldtextSize, "64", "large")
+plates = {} npc = { name = "Wanted!", object = true, near = true } tick(0.2)
+eq(say.name.text, "Wanted!", "board") eq(say.hint.text, "Press <F> to use", "board") eq(say.icon.shown, true, "icon") eq(mark.parent, say, "brackets on the prompt") eq(mark.shown, true, "brackets")
+npc.noIcon = true tick(0.2) eq(mark.shown, false, "no icon, no brackets") npc.noIcon = nil
+npc = { name = "Y", token = "nameplate2", near = true } plates = { his } tick(0.2) eq(mark.parent, his, "back on a person") eq(say.icon.shown, false, "no icon for people")
+-- X without controller mode: only with a controller, and only if no key is set
+bindings.F = nil tick(0.6) eq(overrides.PAD3, nil, "no controller") pads = { 1 } tick(0.6) eq(overrides.PAD3, "INTERACTTARGET", "X talks") eq(say.hint.text, "Press <PAD3> to talk", "says X")
+combat = true bindings.F = "INTERACTTARGET" tick(0.6) eq(overrides.PAD3, "INTERACTTARGET", "kept in combat") combat = false tick(0.6) eq(overrides.PAD3, nil, "own key wins") eq(say.hint.text, "Press <F> to talk", "says F")
+bindings.F = nil tick(0.6) padUI = true tick(0.6) eq(overrides.PAD3, nil, "controller mode has its own X")
+-- turning controller mode on from the window, and never off
+padUI = false slash("") if not w.shown then slash("") end for _ = 1, 2 do down(w, "PADDUP") end down(w, "PAD1") eq(kept.InputDeviceInterfaceStyle, "1", "mode on") eq(reloads, 1, "reloaded")
+padUI = true down(w, "PAD1") eq(reloads, 1, "already on: nothing") padUI = false combat = true down(w, "PAD1") eq(reloads, 1, "not in combat") combat = false

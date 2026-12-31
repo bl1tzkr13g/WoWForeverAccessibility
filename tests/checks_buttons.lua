@@ -5,7 +5,7 @@ local function none(what) for key, action in pairs(overrides) do if key:find("^P
 local function said(text) return table.concat(printed, "\n"):find(text, 1, true) ~= nil end
 -- controller mode off: hands off, and says why. The first login shows the settings.
 fire("ADDON_LOADED", "WoWForeverAccessibility") oldAddons.OneStick = true fire("PLAYER_ENTERING_WORLD") tick(2)
-none("off") assert(said("Enable Gamepad UI"), "explains") assert(said("old OneStick addon"), "old copy") assert(not said("old LockedCam"), "only the old copy that's there")
+none("off") assert(said("Turn on controller mode"), "explains") assert(said("old OneStick addon"), "old copy") assert(not said("old LockedCam"), "only the old copy that's there")
 eq(WoWForeverAccessibilitySettings.shown, true, "settings") eq(WoWForeverAccessibilityReminder.shown, false, "no reminder yet")
 padUI = true tick(2) none("the settings window has the buttons")
 WoWForeverAccessibilitySettings.scripts.OnGamePadButtonDown(WoWForeverAccessibilitySettings, "PAD2") tick(0.1) eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", "Y taken once it closes")

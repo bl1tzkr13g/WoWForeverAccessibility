@@ -17,7 +17,11 @@ function CameraZoomOut(d) assert(d > 0) zoom = math.min(zoomCap, zoom + d) end
 function CenterCamera() centers = centers + 1 end
 function GetPlayerFacing() return facing end
 function UnitInVehicle() return false end
-C_GamePad = { GetActiveDeviceID = function() return 1 end, GetDeviceMappedState = function() return { sticks = { stick } } end }
+pads, reloads = {}, 0
+Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
+C_UI = { Reload = function() reloads = reloads + 1 end }
+function SetUnitCursorTexture() return not npc.noIcon end
+C_GamePad = { GetAllDeviceIDs = function() return pads end, GetActiveDeviceID = function() return 1 end, GetDeviceMappedState = function() return { sticks = { stick } } end }
 function ConsoleExec(c) console[#console+1] = c end
 C_Timer = { After = function(_, f) f() end }
 function print(t) printed[#printed+1] = t end
@@ -32,7 +36,8 @@ overrides, bindCalls = {}, 0
 function GetBindingAction(k, override) if override then return overrides[k] or "" end return bindings[k] or "" end
 function GetBindingKey(c) local t = {} for k, v in pairs(bindings) do if v == c then t[#t+1] = k end end return unpack(t) end
 function SetOverrideBindingClick(o, _, k, n) assert(not combat) bindCalls = bindCalls + 1 overrides[k] = n fire("UPDATE_BINDINGS") end
-function ClearOverrideBindings() assert(not combat) for k, n in pairs(overrides) do if not k:find("^PAD") then overrides[k] = nil end end fire("UPDATE_BINDINGS") end
+function SetOverrideBinding(o, _, k, c) assert(not combat) o.keys = { k } overrides[k] = c fire("UPDATE_BINDINGS") end
+function ClearOverrideBindings(o) assert(not combat) if o.keys then overrides[o.keys[1]] = nil o.keys = nil return end for k, n in pairs(overrides) do if not k:find("^PAD") then overrides[k] = nil end end fire("UPDATE_BINDINGS") end
 frames = {}
 npc, plates = nil, {}
 function UnitExists(u) assert(u == "softinteract") return npc ~= nil and not npc.object end

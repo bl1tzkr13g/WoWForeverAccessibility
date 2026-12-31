@@ -75,22 +75,8 @@ local function FindNamePlate()
 	end
 end
 
-local marked
-local function PutMarker(plate)
-	if plate == marked then return end
-	marked = plate
-	marker:Hide()
-	marker:ClearAllPoints()
-	marker:SetParent(plate or UIParent)   -- goes away with the nameplate
-	if not plate then return end
-	marker:SetIgnoreParentScale(true)
-	marker:SetIgnoreParentAlpha(true)
-	marker:SetPoint("TOP", plate, "BOTTOM", 0, 0)
-	marker:Show()
-end
-
 ---------------------------------------------------------------------------
--- The prompt: the name, and the button to press
+-- The prompt, near the middle of the screen
 ---------------------------------------------------------------------------
 
 local prompt = CreateFrame("Frame", "WoWForeverAccessibilityPrompt", UIParent)
@@ -102,15 +88,36 @@ prompt.name:SetPoint("TOP")
 prompt.hint = prompt:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
 prompt.hint:SetPoint("TOP", prompt.name, "BOTTOM", 0, -6)
 
-local function InteractButton()
-	if ns.ControllerUI() then return GetBindingText("PAD3") end   -- fixed by the game
-	local key = GetBindingKey("INTERACTTARGET")
-	return key and GetBindingText(key)
+-- For what has no nameplate, such as a quest board: the game's icon for it (a
+-- hand, a gear, a "?"), in the same brackets, beside its name.
+prompt.icon = prompt:CreateTexture(nil, "ARTWORK")
+prompt.icon:SetSize(48, 48)
+prompt.icon:SetPoint("RIGHT", prompt.name, "LEFT", -28, -14)
+prompt.icon:Hide()
+
+local marked
+local function PutMarker(plate, onPrompt)   -- under a nameplate, or around the icon on the prompt
+	local place = plate or (onPrompt and prompt)
+	if place == marked then return end
+	marked = place
+	marker:Hide()
+	marker:ClearAllPoints()
+	marker:SetParent(place or UIParent)   -- goes away with it
+	if not place then return end
+	marker:SetIgnoreParentScale(plate ~= nil)
+	marker:SetIgnoreParentAlpha(true)
+	if plate then marker:SetPoint("TOP", plate, "BOTTOM", 0, 0) else marker:SetPoint("CENTER", prompt.icon) end
+	marker:Show()
 end
 
+---------------------------------------------------------------------------
+-- What the prompt says: the name, and the button to press
+---------------------------------------------------------------------------
+
 local function Hint(near)
-	local button = InteractButton()
-	if not button then return "Set a key for Interact With Target in Options" end
+	local key = ns.InteractKey()
+	if not key then return "Type /access and choose Turn on controller mode" end
+	local button = GetBindingText(key)
 	if not near then return "Walk closer" end
 	local verb = "talk"
 	if Ask(UnitHasLootInteraction, UNIT) then verb = "loot"
@@ -135,8 +142,11 @@ local function Update()
 		return
 	end
 	local near = Ask(UnitIsInInteractRange, UNIT)
-	DrawMarker(ns.Get("reticleSize"), near and GOLD or GREY)
-	PutMarker(FindNamePlate())
+	local plate = FindNamePlate()
+	local icon = not plate and Ask(SetUnitCursorTexture, prompt.icon, UNIT, nil, true, true) or false
+	prompt.icon:SetShown(icon)
+	DrawMarker(plate and ns.Get("reticleSize") or 72, near and GOLD or GREY)
+	PutMarker(plate, icon)
 	-- The name may be hidden from addons. It can still be shown, just not read.
 	local ok, name = pcall(UnitName, UNIT)
 	prompt.name:SetText(ok and name or "")

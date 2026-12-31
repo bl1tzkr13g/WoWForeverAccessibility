@@ -264,7 +264,7 @@ events:SetScript("OnEvent", function(_, event, arg)
 				end
 			end
 			if not ready and not InCombatLockdown() then
-				ns.Print("turn on the game's controller mode first: Options > Gameplay > Gamepad > Enable Gamepad UI.")
+				ns.Print("controller mode is off, so Y has no menu yet. Type /access and choose Turn on controller mode.")
 			end
 			if ready and not ns.Get("seenButtons") then
 				ns.Keep("seenButtons", true)
