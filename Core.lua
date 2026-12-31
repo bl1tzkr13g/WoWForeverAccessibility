@@ -19,6 +19,8 @@ ns.DEFAULTS = {
 	autoLoot = true,     -- the game's Auto Loot: one press of X takes everything
 	yButton = true,      -- Y opens the wheel, the menu or the next ability page (Buttons.lua)
 	wheel = true,        -- Y opens the action wheel first (Wheel.lua)
+	holdStyle = false,   -- a press of Y uses the action it carries, a hold opens the wheel to change it
+	holdTime = 0.5,      -- seconds
 	reminder = true,     -- the text on screen that says what Y does
 }
 ns.LIMITS = {
@@ -27,6 +29,7 @@ ns.LIMITS = {
 	shoulder = { -6, 6, 0.5 },
 	turnSpeed = { 0.2, 3, 0.1 },
 	reticleSize = { 40, 200, 10 },
+	holdTime = { 0.2, 2, 0.1 },
 }
 
 local db = ns.DEFAULTS
@@ -89,6 +92,7 @@ local function ReadCVar(name)
 end
 
 local function Same(a, b)
+	if a == b then return a ~= nil end
 	a, b = tonumber(a), tonumber(b)
 	return a ~= nil and b ~= nil and math.abs(a - b) < 0.0005
 end
@@ -162,6 +166,10 @@ local function Wanted()
 		end
 	end
 	if ns.WheelOpen() then w.GamePadStickAxisButtons = { "1" } end   -- see Wheel.lua
+	if ns.WantsHold() then
+		w.GamePadEmulateAlt = { "PAD4" }
+		w.GamePadEmulateTapWindowMs = { ("%d"):format(db.holdTime * 1000 + 0.5) }
+	end
 	return w
 end
 

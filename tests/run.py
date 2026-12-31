@@ -33,7 +33,7 @@ if len(sys.argv) > 1:
         C_NamePlate.GetNamePlateForUnit C_NamePlate.GetNamePlates UnitExists UnitName UnitIsUnit UnitIsGameObject UnitIsInInteractRange
         UnitHasLootInteraction IsKeyDown SetUnitCursorTexture SetOverrideBinding C_GamePad.GetAllDeviceIDs C_UI.Reload C_AddOns.IsAddOnLoaded C_AddOns.GetAddOnEnableState
         C_ActionBar.HasAction C_ActionBar.GetActionTexture C_ActionBar.GetActionText C_ActionBar.GetActionDisplayCount C_ActionBar.GetActionCooldownDuration
-        GetActionInfo C_Spell.GetSpellName C_Item.GetItemNameByID""".split()
+        GetActionInfo C_Spell.GetSpellName C_Item.GetItemNameByID C_GamePad.ButtonBindingToIndex GetRealmName""".split()
     for c in calls: assert c.split(".")[-1] in code, c
     print(len(seen) + 1, "settings exist in the game; functions missing:", sorted(set(calls) - api))
 if len(sys.argv) > 2:
