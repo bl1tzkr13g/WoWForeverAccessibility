@@ -9,7 +9,7 @@ none("off") assert(said("Turn on controller mode"), "explains") assert(said("old
 eq(WoWForeverAccessibilitySettings.shown, true, "settings") eq(WoWForeverAccessibilityReminder.shown, false, "no reminder yet")
 padUI = true tick(2) none("the settings window has the buttons")
 WoWForeverAccessibilitySettings.scripts.OnGamePadButtonDown(WoWForeverAccessibilitySettings, "PAD2") tick(0.1) eq(overrides.PAD4, "CLICK WoWForeverAccessibilityMenu:toggle", "Y taken once it closes")
-fire("PLAYER_ENTERING_WORLD") eq(kept.autoLootDefault, "1", "auto loot") kept = {} fire("PLAYER_ENTERING_WORLD") eq(next(kept), nil, "only once")
+fire("PLAYER_ENTERING_WORLD") eq(saved.autoLootDefault, "1", "auto loot")
 for _, key in ipairs({ "PADDUP", "PADDDOWN", "PADDLEFT", "PADDRIGHT", "PAD1", "PAD2", "PAD3", "PADLSHOULDER", "PADRSHOULDER" }) do eq(overrides[key], nil, key .. " is the game's") end
 -- menu
 press("PAD4") eq(open(), true, "opens") eq(WoWForeverAccessibilityMenuWindow.shown, true, "shows")
@@ -43,3 +43,5 @@ printed = {} SlashCmdList.WFACCESS("status") assert(said("Buttons ready") and sa
 ns.Set("yButton", false) tick(0.1) none("Y turned off") setCombat(true) none("nor in combat") setCombat(false) ns.Set("yButton", true) tick(0.1) assert(overrides.PAD4)
 eq(overrides.HOME, "WoWForeverAccessibilityKeySink", "camera keys untouched by all this")
 padUI = false tick(0.1) none("controller mode off later")
+-- the whole addon off
+WoWForeverAccessibilitySettings:Hide() padUI = true tick(0.1) assert(overrides.PAD4) SlashCmdList.WFACCESS("off") tick(0.1) none("addon off") eq(next(overrides), nil, "every key back") eq(WoWForeverAccessibilityReminder.shown, false, "no reminder") eq(padUI, true, "controller mode was the player's own") SlashCmdList.WFACCESS("on") tick(0.1) assert(overrides.PAD4)

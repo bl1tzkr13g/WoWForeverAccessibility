@@ -1,10 +1,14 @@
-saved = setmetatable({ cameraYawMoveSpeed="180", GamePadTankTurnSpeed="0", CameraKeepCharacterCentered="1", CameraFollowPitchSpeed="1" }, { __index = function() return "0.77" end })
+-- what the game's controller mode sets, and removes when it's turned off (Blizzard_Gamepad/Core.lua)
+controllerOwn = { "SoftTargetInteract", "SoftTargetInteractRange", "SoftTargetInteractArc", "SoftTargetNameplateInteract", "SoftTargetIconInteract",
+	"SoftTargetIconGameObject", "CameraFollowYawSpeed", "CameraFollowPitchSpeed", "CameraFollowPitchStrength", "CameraFollowPitchDeadZone",
+	"CameraReduceUnexpectedMovement", "CameraKeepCharacterCentered" }
+saved = setmetatable({ autoLootDefault="0", cameraYawMoveSpeed="180", GamePadTankTurnSpeed="0", CameraKeepCharacterCentered="1", CameraFollowPitchSpeed="1" }, { __index = function() return "0.77" end })
 kept = {}
 temp, seenCVars, minimum, readonly = {}, {}, {}, {}
 C_CVar = {
 	GetCVar = function(n) seenCVars[n] = true return temp[n] or saved[n] end,
 	SetTempCVar = function(n, v) assert(not (combat and (n == "SoftTargetInteract" or n == "SoftTargetInteractRange")), n) seenCVars[n] = true assert(type(v) == "string") if readonly[n] then error("ro") end if minimum[n] and tonumber(v) < minimum[n] then return end temp[n] = v end,
-	SetCVar = function(n, v) kept[n] = v end,
+	SetCVar = function(n, v) kept[n] = v saved[n] = v if n == "InputDeviceInterfaceStyle" then padUI = v == "1" if not padUI then for _, own in ipairs(controllerOwn) do temp[own] = nil end end end end,
 	RemoveTempCVar = function(n) assert(not (combat and (n == "SoftTargetInteract" or n == "SoftTargetInteractRange")), n) temp[n] = nil end,
 }
 padUI = false
@@ -42,7 +46,8 @@ frames = {}
 npc, plates = nil, {}
 function UnitExists(u) assert(u == "softinteract") return npc ~= nil and not npc.object end
 function UnitIsGameObject() return npc ~= nil and npc.object == true end
-function UnitName() return npc and npc.name end
+addonState = 2
+function UnitName(u) if u == "player" then return "Me" end return npc and npc.name end
 function UnitIsInInteractRange() return npc.near end
 function UnitHasLootInteraction() return npc.loot == true end
 function UnitIsUnit(a, b) return npc ~= nil and a == npc.token end
@@ -104,7 +109,7 @@ function RegisterStateDriver(f, state) assert(not combat) driver = { f, state } 
 -- the game's controller mode
 uiFocus, held, ran, oldAddons = false, {}, {}, {}
 function IsKeyDown(k) return held[k] or false end
-C_AddOns = { IsAddOnLoaded = function(n) return oldAddons[n] or false end }
+C_AddOns = { GetAddOnEnableState = function() return addonState end, IsAddOnLoaded = function(n) return oldAddons[n] or false end }
 GamepadSharedUtility = { InputBindingManager = { IsOnlyCoreBindingSetActive = function() return not uiFocus end } }
 local page, change, inspect = 1, CreateFrame(), CreateFrame()
 change.scripts.OnClick = function(_, b) page = (page - 1 + (b == "RightButton" and -1 or 1)) % 3 + 1 end

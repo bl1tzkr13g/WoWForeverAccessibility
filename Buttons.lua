@@ -124,7 +124,7 @@ local function WindowHasButtons()
 end
 
 local function WindowState()
-	if not ns.ControllerUI() or not ns.Get("yButton") then return "off" end
+	if not ns.ControllerUI() or not ns.On("yButton") then return "off" end
 	return WindowHasButtons() and "yes" or "no"
 end
 
@@ -219,7 +219,7 @@ local function Show()
 			for i, line in ipairs(lines) do line.highlight:SetShown(i == row) end
 		end
 	end
-	reminder:SetShown(ns.Get("reminder") and ns.Get("yButton") and ns.ControllerUI())
+	reminder:SetShown(ns.Get("reminder") and ns.On("yButton") and ns.ControllerUI())
 	reminder.text:SetText(("%s     Ability page %d"):format(
 		header:GetAttribute("state-combat") == "yes" and "Y: next page" or "Y: menu", page))
 end
@@ -263,13 +263,16 @@ events:SetScript("OnEvent", function(_, event, arg)
 					ns.Print("the old " .. old .. " addon is still installed and does the same things. Close the game and delete its folder.")
 				end
 			end
+			if not ns.Get("on") then
+				ns.Print("the addon is off. Type /access on to turn it on.")
+				return
+			end
 			if not ready and not InCombatLockdown() then
 				ns.Print("controller mode is off, so Y has no menu yet. Type /access and choose Turn on controller mode.")
 			end
 			if ready and not ns.Get("seenButtons") then
 				ns.Keep("seenButtons", true)
-				C_CVar.SetCVar("autoLootDefault", "1")   -- one press of X takes everything
-				ns.Print("ready. Press Y for the menu. Auto Loot is now on, so one press of X takes everything (Options > Controls turns it off).")
+				ns.Print("ready. Press Y for the menu. Auto Loot is on while the addon is on, so one press of X takes everything (/access has a switch for it).")
 			end
 		end)
 	end
