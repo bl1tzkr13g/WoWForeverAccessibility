@@ -3,7 +3,7 @@
 -- the character (its "soft interact" target), and this makes that pick visible.
 --
 -- An addon can't press the interact button for the player, so talking stays on
--- the game's own button. Selecting without talking is LockedCamSelect, below.
+-- the game's own button. Selecting without talking is WoWForeverAccessibilitySelect, below.
 local _, ns = ...
 
 local UNIT = "softinteract"
@@ -21,18 +21,18 @@ end
 -- Selecting: a secure button, because only those may change the target
 ---------------------------------------------------------------------------
 
-local selectButton = CreateFrame("Button", "LockedCamSelect", UIParent, "SecureActionButtonTemplate")
+local selectButton = CreateFrame("Button", "WoWForeverAccessibilitySelect", UIParent, "SecureActionButtonTemplate")
 selectButton:SetAttribute("type", "target")
 selectButton:SetAttribute("unit", UNIT)
-selectButton:SetAttribute("useOnKeyDown", false)   -- so "/click LockedCamSelect" works too
+selectButton:SetAttribute("useOnKeyDown", false)   -- so "/click WoWForeverAccessibilitySelect" works too
 selectButton:RegisterForClicks("AnyUp")
-_G["BINDING_NAME_CLICK LockedCamSelect:LeftButton"] = "LockedCam: select who I'm facing"
+_G["BINDING_NAME_CLICK WoWForeverAccessibilitySelect:LeftButton"] = "Accessibility: select who I'm facing"
 
 ---------------------------------------------------------------------------
 -- The marker: four corners around the head of whoever is picked
 ---------------------------------------------------------------------------
 
-local marker = CreateFrame("Frame", "LockedCamReticle", UIParent)
+local marker = CreateFrame("Frame", "WoWForeverAccessibilityReticle", UIParent)
 marker:Hide()
 marker:SetFrameStrata("HIGH")
 
@@ -93,7 +93,7 @@ end
 -- The prompt: the name, and the button to press
 ---------------------------------------------------------------------------
 
-local prompt = CreateFrame("Frame", "LockedCamPrompt", UIParent)
+local prompt = CreateFrame("Frame", "WoWForeverAccessibilityPrompt", UIParent)
 prompt:Hide()
 prompt:SetSize(600, 70)
 prompt:SetPoint("CENTER", 0, -150)

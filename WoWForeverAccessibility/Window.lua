@@ -4,7 +4,7 @@
 -- controller's targeting on this client.
 local _, ns = ...
 
-local ROW_HEIGHT, WIDTH = 46, 520
+local ROW_HEIGHT, WIDTH = 42, 520
 local window, rows, selected
 local held, heldFor   -- the D-pad direction held down, and for how long until it repeats
 
@@ -22,6 +22,8 @@ local ROWS = {
 	{ key = "turnSpeed", label = "Turning speed", show = function(v) return ("%.1f"):format(v) end },
 	{ key = "reticle", label = "Mark who I'm facing" },
 	{ key = "reticleSize", label = "Marker size", show = function(v) return ("%d"):format(v) end },
+	{ key = "yButton", label = "Y: menu and ability pages" },
+	{ key = "reminder", label = "Show what Y does" },
 	{ label = "Reset to defaults", press = function() ns.Reset() end },
 	{ label = "Close", press = function() window:Hide() end },
 }
@@ -103,7 +105,7 @@ local PAD = {
 }
 
 local function Build()
-	window = CreateFrame("Frame", "LockedCamWindow", UIParent, "BackdropTemplate")
+	window = CreateFrame("Frame", "WoWForeverAccessibilitySettings", UIParent, "BackdropTemplate")
 	window:Hide()
 	window:SetSize(WIDTH, 52 + #ROWS * ROW_HEIGHT + 40)
 	window:SetPoint("CENTER")
@@ -122,15 +124,15 @@ local function Build()
 	})
 	local title = window:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
 	title:SetPoint("TOP", 0, -20)
-	title:SetText("LockedCam")
+	title:SetText("Accessibility settings")
 	local hint = window:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	hint:SetPoint("BOTTOM", 0, 20)
-	hint:SetText("D-pad: choose and change     A: press     B: close     /lockcam opens this")
+	hint:SetText("D-pad: choose and change     A: press     B: close     /access opens this")
 
 	rows = {}
 	for i, data in ipairs(ROWS) do rows[i] = MakeRow(i, data) end
 	Select(1)
-	tinsert(UISpecialFrames, "LockedCamWindow")   -- Escape closes it
+	tinsert(UISpecialFrames, "WoWForeverAccessibilitySettings")   -- Escape closes it
 
 	window:EnableGamePadButton(true)
 	window:SetScript("OnGamePadButtonDown", function(_, key)

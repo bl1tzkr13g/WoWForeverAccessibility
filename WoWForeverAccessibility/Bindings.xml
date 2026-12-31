@@ -1,0 +1,12 @@
+<Bindings>
+	<Binding name="WFACCESS_SETTINGS" category="ADDONS">
+		WoWForeverAccessibility_ToggleWindow()
+	</Binding>
+	<Binding name="WFACCESS_TOGGLE" category="ADDONS">
+		WoWForeverAccessibility_ToggleLock()
+	</Binding>
+	<Binding name="WFACCESS_RECENTER" category="ADDONS">
+		WoWForeverAccessibility_Recenter()
+	</Binding>
+	<Binding name="CLICK WoWForeverAccessibilitySelect:LeftButton" category="ADDONS" />
+</Bindings>
