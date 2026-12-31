@@ -17,7 +17,8 @@ ns.DEFAULTS = {
 	reticle = true,      -- mark who the character is facing (Reticle.lua)
 	reticleSize = 80,
 	autoLoot = true,     -- the game's Auto Loot: one press of X takes everything
-	yButton = true,      -- Y opens the menu or turns the ability page (Buttons.lua)
+	yButton = true,      -- Y opens the wheel, the menu or the next ability page (Buttons.lua)
+	wheel = true,        -- Y opens the action wheel first (Wheel.lua)
 	reminder = true,     -- the text on screen that says what Y does
 }
 ns.LIMITS = {
@@ -160,6 +161,7 @@ local function Wanted()
 			w.SoftTargetInteractRange = { "20" }
 		end
 	end
+	if ns.WheelOpen() then w.GamePadStickAxisButtons = { "1" } end   -- see Wheel.lua
 	return w
 end
 
@@ -221,6 +223,8 @@ local function HoldSettings()
 		if Allowed(name) then Hold(name, values) end
 	end
 end
+
+ns.HoldSettings = HoldSettings
 
 ---------------------------------------------------------------------------
 -- Camera keys: zoom and saved views do nothing while locked

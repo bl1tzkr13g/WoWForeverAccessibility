@@ -2,9 +2,11 @@
 -- stick, triggers or held button combinations, using only the left stick, the
 -- D-pad, A, B, X, Y, LB and RB, one press at a time.
 --
--- Only Y is taken over (plus the D-pad, A and B while the menu is
--- open). Y in combat turns the game's own action bar to its next page; out of
--- combat it opens a menu whose rows are the game's own key binding commands.
+-- Only Y is taken over (plus other buttons while something of ours is open). Y
+-- opens the action wheel (Wheel.lua); out of combat a second Y, with nothing
+-- picked, opens a menu whose rows are the game's own key binding commands. With
+-- the wheel turned off, Y opens the menu at once, and in combat it turns the
+-- game's own action bar to its next page.
 -- The key changes are made by a secure header, so they also work in combat.
 local ADDON, ns = ...
 
@@ -33,27 +35,46 @@ local ROWS = {
 ---------------------------------------------------------------------------
 
 local header = CreateFrame("Frame", "WoWForeverAccessibilityHeader", UIParent, "SecureHandlerStateTemplate")
+ns.header = header
 
--- One place decides what every button does, from three attributes:
+-- One place decides what every button does, from these attributes:
 -- state-combat, state-window (yes: a game window has the buttons,
--- off: the player or the game has this turned off) and menu.
+-- off: the player or the game has this turned off), state-wheel (yes: Y opens
+-- the wheel), and menu and wheel (1: open).
 header:SetAttribute("update", [[
 	self:ClearBindings()
-	if self:GetAttribute("state-window") == "off" then
-		self:SetAttribute("menu", 0)
+	local combat = self:GetAttribute("state-combat") == "yes"
+	local window = self:GetAttribute("state-window")
+	local usesWheel = self:GetAttribute("state-wheel") == "yes"
+	local free = window == "no" or (combat and window ~= "off")
+	if combat or not free then self:SetAttribute("menu", 0) end
+	if not free or not usesWheel then self:SetAttribute("wheel", 0) end
+	local wheel = self:GetAttribute("wheel") == 1
+	local stickCatcher = self:GetFrameRef("stickCatcher")
+	if wheel then stickCatcher:Show() else stickCatcher:Hide() end
+	if not free then return end
+	if wheel then
+		self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "y")
+		self:SetBindingClick(true, "PAD1", "WoWForeverAccessibilityWheel", "a")
+		self:SetBindingClick(true, "PAD2", "WoWForeverAccessibilityWheelKeys", "close")
+		self:SetBindingClick(true, "PAD3", "WoWForeverAccessibilityPage", "LeftButton")
+		self:SetBindingClick(true, "PADLSTICKUP", "WoWForeverAccessibilityWheelKeys", "stick")
+		self:SetBindingClick(true, "PADLSTICKRIGHT", "WoWForeverAccessibilityWheelKeys", "stick")
+		self:SetBindingClick(true, "PADLSTICKDOWN", "WoWForeverAccessibilityWheelKeys", "stick")
+		self:SetBindingClick(true, "PADLSTICKLEFT", "WoWForeverAccessibilityWheelKeys", "stick")
 		return
 	end
-	if self:GetAttribute("state-combat") == "yes" then
-		self:SetAttribute("menu", 0)
-		self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityPage", "LeftButton")
-		return
-	end
-	if self:GetAttribute("state-window") == "yes" then
-		self:SetAttribute("menu", 0)
+	if self:GetAttribute("menu") ~= 1 then
+		if usesWheel then
+			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "y")
+		elseif combat then
+			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityPage", "LeftButton")
+		else
+			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityMenu", "toggle")
+		end
 		return
 	end
 	self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityMenu", "toggle")
-	if self:GetAttribute("menu") ~= 1 then return end
 	self:SetBindingClick(true, "PADDUP", "WoWForeverAccessibilityMenu", "up")
 	self:SetBindingClick(true, "PADDDOWN", "WoWForeverAccessibilityMenu", "down")
 	self:SetBindingClick(true, "PADDLEFT", "WoWForeverAccessibilityPage", "RightButton")
@@ -68,7 +89,7 @@ header:SetAttribute("update", [[
 		self:SetBinding(true, "PAD1", command)
 	end
 ]])
-for _, state in ipairs({ "combat", "window" }) do
+for _, state in ipairs({ "combat", "window", "wheel" }) do
 	header:SetAttribute("_onstate-" .. state, [[ self:RunAttribute("update") ]])
 end
 header:SetAttribute("_onstate-close", [[ self:SetAttribute("menu", 0) self:RunAttribute("update") ]])
@@ -128,6 +149,8 @@ local function WindowState()
 	return WindowHasButtons() and "yes" or "no"
 end
 
+local function WheelState() return ns.On("wheel") and "yes" or "no" end
+
 local function CurrentPage()
 	local unit = PageUnit()
 	return unit and unit:GetCurrentPage() or 1
@@ -143,6 +166,8 @@ local function Setup()
 	inspectButton:SetAttribute("clickbutton", unit.actionBars.topBar.Right.ActionButton2)
 	for i, row in ipairs(ROWS) do header:SetAttribute("command" .. i, row[2]) end
 	header:SetAttribute("rows", #ROWS)
+	ns.SetupWheel()
+	header:SetAttribute("state-wheel", WheelState())
 	header:SetAttribute("state-window", WindowState())
 	RegisterStateDriver(header, "combat", "[combat] yes; no")
 end
@@ -207,7 +232,7 @@ local function PlaceReminder()
 	reminder:SetPoint(place[1], UIParent, place[2], place[3], place[4])
 end
 
-local function Show()
+local function Show(elapsed)
 	local page = CurrentPage()
 	local open = header:GetAttribute("menu") == 1
 	if open and not window then BuildWindow() end
@@ -220,8 +245,10 @@ local function Show()
 		end
 	end
 	reminder:SetShown(ns.Get("reminder") and ns.On("yButton") and ns.ControllerUI())
-	reminder.text:SetText(("%s     Ability page %d"):format(
-		header:GetAttribute("state-combat") == "yes" and "Y: next page" or "Y: menu", page))
+	local does = header:GetAttribute("state-combat") == "yes" and "Y: next page" or "Y: menu"
+	if header:GetAttribute("state-wheel") == "yes" then does = "Y: action wheel" end
+	reminder.text:SetText(("%s     Ability page %d"):format(does, page))
+	ns.ShowWheel(elapsed, page)
 end
 
 ---------------------------------------------------------------------------
@@ -272,7 +299,7 @@ events:SetScript("OnEvent", function(_, event, arg)
 			end
 			if ready and not ns.Get("seenButtons") then
 				ns.Keep("seenButtons", true)
-				ns.Print("ready. Press Y for the menu. Auto Loot is on while the addon is on, so one press of X takes everything (/access has a switch for it).")
+				ns.Print("ready. Press Y for the action wheel, and Y again for the menu. Auto Loot is on while the addon is on, so one press of X takes everything (/access has a switch for it).")
 			end
 		end)
 	end
@@ -290,9 +317,11 @@ events:SetScript("OnUpdate", function(_, elapsed)
 	if not InCombatLockdown() then
 		local state = WindowState()
 		if header:GetAttribute("state-window") ~= state then header:SetAttribute("state-window", state) end
+		local wheel = WheelState()
+		if header:GetAttribute("state-wheel") ~= wheel then header:SetAttribute("state-wheel", wheel) end
 		CloseAfterPress()
 	end
-	Show()
+	Show(elapsed)
 end)
 
 function ns.ButtonStatus()

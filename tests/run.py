@@ -31,7 +31,9 @@ if len(sys.argv) > 1:
         SetOverrideBindingClick ClearOverrideBindings InCombatLockdown GetCameraZoom CameraZoomIn CameraZoomOut CenterCamera GetPlayerFacing
         C_GamePad.GetDeviceMappedState C_GamePad.GetActiveDeviceID UnitInVehicle ConsoleExec C_Timer.After issecretvalue hooksecurefunc
         C_NamePlate.GetNamePlateForUnit C_NamePlate.GetNamePlates UnitExists UnitName UnitIsUnit UnitIsGameObject UnitIsInInteractRange
-        UnitHasLootInteraction IsKeyDown SetUnitCursorTexture SetOverrideBinding C_GamePad.GetAllDeviceIDs C_UI.Reload C_AddOns.IsAddOnLoaded C_AddOns.GetAddOnEnableState""".split()
+        UnitHasLootInteraction IsKeyDown SetUnitCursorTexture SetOverrideBinding C_GamePad.GetAllDeviceIDs C_UI.Reload C_AddOns.IsAddOnLoaded C_AddOns.GetAddOnEnableState
+        C_ActionBar.HasAction C_ActionBar.GetActionTexture C_ActionBar.GetActionText C_ActionBar.GetActionDisplayCount C_ActionBar.GetActionCooldownDuration
+        GetActionInfo C_Spell.GetSpellName C_Item.GetItemNameByID""".split()
     for c in calls: assert c.split(".")[-1] in code, c
     print(len(seen) + 1, "settings exist in the game; functions missing:", sorted(set(calls) - api))
 if len(sys.argv) > 2:
@@ -44,4 +46,6 @@ if len(sys.argv) > 2:
     assert 'SetParentKey("ChangePageButton")' in page and "PageUnitMixin:GetCurrentPage()" in page
     assert "PageUnit.actionBars.topBar.Right.ActionButton2" in (ui / "Blizzard_GamepadActionBars/MainActionBarFrame.lua").read_text()
     assert "InputBindingManager:IsOnlyCoreBindingSetActive()" in (ui / "Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua").read_text()
+    assert "GamepadActionBarBindingUtil.GetGamepadStorageSlotIndexFromPageAndPageUnitSlotID(" in (ui / "Blizzard_GamepadActionBars/ActionBindingUtil.lua").read_text()
+    assert "function ENV.GetGamePadState()" in (ui / "Blizzard_RestrictedAddOnEnvironment/RestrictedEnvironment.lua").read_text()
     print(len(commands), "menu commands and the action bar parts exist in the game")
