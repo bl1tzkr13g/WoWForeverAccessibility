@@ -1,4 +1,4 @@
--- LockedCam: keeps the camera locked behind the character, for players who
+-- Core.lua: settings, and the camera lock. It keeps the camera locked behind the character, for players who
 -- can't work a second stick (or a mouse) to look around.
 --
 -- Everything is done with the game's own camera settings, on the temporary
@@ -15,6 +15,8 @@ ns.DEFAULTS = {
 	turnSpeed = 1,
 	reticle = true,      -- mark who the character is facing (Reticle.lua)
 	reticleSize = 80,
+	yButton = true,      -- Y opens the menu or turns the ability page (Buttons.lua)
+	reminder = true,     -- the text on screen that says what Y does
 }
 ns.LIMITS = {
 	distance = { 3, 39, 1 },
@@ -26,12 +28,13 @@ ns.LIMITS = {
 
 local db = ns.DEFAULTS
 
-local function Print(text) print("|cff66ccffLockedCam|r: " .. text) end
+local function Print(text) print("|cff66ccffAccessibility|r: " .. text) end
 ns.Print = Print
 
 local function IsSecret(v) return issecretvalue ~= nil and issecretvalue(v) end
 
 function ns.Get(key) return db[key] end
+function ns.Keep(key, value) db[key] = value end   -- saved, but not a setting in the window
 
 function ns.Clamp(key, value)
 	local limit = ns.LIMITS[key]
@@ -217,7 +220,7 @@ for i = 1, 5 do
 	BLOCKED["SETVIEW" .. i], BLOCKED["SAVEVIEW" .. i], BLOCKED["RESETVIEW" .. i] = true, true, true
 end
 
-local sink = CreateFrame("Button", "LockedCamKeySink", UIParent)   -- a click on it does nothing
+local sink = CreateFrame("Button", "WoWForeverAccessibilityKeySink", UIParent)   -- a click on it does nothing
 local blockedKeys = {}
 local keysPending = false
 local updatingKeys = false   -- changing keys fires UPDATE_BINDINGS, which leads back here
@@ -255,7 +258,7 @@ local function UpdateKeys()
 		for _, key in ipairs({ GetBindingKey(command) }) do blockedKeys[key] = true end
 	end
 	for key in pairs(blockedKeys) do
-		SetOverrideBindingClick(sink, true, key, "LockedCamKeySink")
+		SetOverrideBindingClick(sink, true, key, "WoWForeverAccessibilityKeySink")
 	end
 	updatingKeys = false
 end
@@ -366,8 +369,8 @@ function ns.Reset()
 end
 
 local function LoadSettings()
-	if type(LockedCamDB) ~= "table" then LockedCamDB = {} end
-	db = LockedCamDB
+	if type(WoWForeverAccessibilityDB) ~= "table" then WoWForeverAccessibilityDB = {} end
+	db = WoWForeverAccessibilityDB
 	for key, default in pairs(ns.DEFAULTS) do
 		if ns.LIMITS[key] then
 			db[key] = ns.Clamp(key, db[key])
@@ -425,17 +428,17 @@ end)
 -- Commands and key bindings
 ---------------------------------------------------------------------------
 
-BINDING_NAME_LOCKEDCAM_SETTINGS = "LockedCam: open settings"
-BINDING_NAME_LOCKEDCAM_TOGGLE = "LockedCam: lock or unlock the camera"
-BINDING_NAME_LOCKEDCAM_RECENTER = "LockedCam: put the camera behind me"
+BINDING_NAME_WFACCESS_SETTINGS = "Accessibility: open settings"
+BINDING_NAME_WFACCESS_TOGGLE = "Accessibility: lock or unlock the camera"
+BINDING_NAME_WFACCESS_RECENTER = "Accessibility: put the camera behind me"
 
-function LockedCam_ToggleLock()
+function WoWForeverAccessibility_ToggleLock()
 	ns.Set("enabled", not db.enabled)
 	Print(db.enabled and "camera locked behind you." or "camera unlocked.")
 end
-function LockedCam_Recenter() ns.Recenter() end
-function LockedCam_ToggleWindow() ns.ToggleWindow() end
-function LockedCam_OnCompartmentClick() ns.ToggleWindow() end
+function WoWForeverAccessibility_Recenter() ns.Recenter() end
+function WoWForeverAccessibility_ToggleWindow() ns.ToggleWindow() end
+function WoWForeverAccessibility_OnCompartmentClick() ns.ToggleWindow() end
 
 local function Status()
 	Print(("%s. Distance %s (now %.1f), pitch %s, shoulder %s, stick turns %s at %s."):format(
@@ -452,13 +455,14 @@ local function Status()
 	for _, name in ipairs({ "cameraYawMoveSpeed", "GamePadCameraYawSpeed" }) do
 		Print(name .. " = " .. tostring(ReadCVar(name)))
 	end
+	ns.ButtonStatus()
 end
 
 local NUMBERS = { distance = "distance", pitch = "pitch", shoulder = "shoulder", turn = "turnSpeed" }
 
-SLASH_LOCKEDCAM1 = "/lockcam"
-SLASH_LOCKEDCAM2 = "/lockedcam"
-SlashCmdList.LOCKEDCAM = function(message)
+SLASH_WFACCESS1 = "/access"
+SLASH_WFACCESS2 = "/lockcam"
+SlashCmdList.WFACCESS = function(message)
 	local command, value = (message or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
 	if command == "" then
 		ns.ToggleWindow()
@@ -478,6 +482,6 @@ SlashCmdList.LOCKEDCAM = function(message)
 		ns.Set(NUMBERS[command], value)
 		Print(command .. " is now " .. db[NUMBERS[command]] .. ".")
 	else
-		Print("/lockcam opens the settings. Also: on, off, center, reticle, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
+		Print("/access opens the settings. Also: on, off, center, reticle, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
 	end
 end

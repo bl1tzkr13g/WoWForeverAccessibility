@@ -1,17 +1,17 @@
 local function eq(a, b, what) if a ~= b then error(("%s: got %s, wanted %s"):format(what, tostring(a), tostring(b)), 2) end end
-local slash = SlashCmdList.LOCKEDCAM
+local slash = SlashCmdList.WFACCESS
 -- login
-fire("ADDON_LOADED", "Other") fire("ADDON_LOADED", "LockedCam") fire("PLAYER_ENTERING_WORLD")
+fire("ADDON_LOADED", "Other") fire("ADDON_LOADED", "WoWForeverAccessibility") fire("PLAYER_ENTERING_WORLD")
 eq(temp.cameraYawMoveSpeed, "0", "mouse stopped") eq(temp.GamePadCameraYawSpeed, "0", "stick stopped")
 eq(temp.cameraSmoothStyle, "2", "always follow") eq(temp.GamePadTankTurnSpeed, "1", "stick turns")
 eq(temp.CameraKeepCharacterCentered, nil, "no offset: untouched") eq(#console, 0, "no ActionCam")
-eq(saved.cameraYawMoveSpeed, "180", "saved untouched") eq(LockedCamWindow.shown, true, "first login shows window")
-eq(LockedCamDB.seenWindow, true, "only once")
+eq(saved.cameraYawMoveSpeed, "180", "saved untouched") eq(WoWForeverAccessibilitySettings.shown, true, "first login shows window")
+eq(WoWForeverAccessibilityDB.seenWindow, true, "only once")
 -- keys
-eq(overrides.MOUSEWHEELUP, "LockedCamKeySink", "wheel") eq(overrides.HOME, "LockedCamKeySink", "view key") eq(overrides.W, nil, "W free")
+eq(overrides.MOUSEWHEELUP, "WoWForeverAccessibilityKeySink", "wheel") eq(overrides.HOME, "WoWForeverAccessibilityKeySink", "view key") eq(overrides.W, nil, "W free")
 local n = bindCalls fire("UPDATE_BINDINGS") eq(bindCalls, n, "no rebinding loop")
 bindings.END = "CAMERAZOOMOUT" combat = true fire("UPDATE_BINDINGS") eq(overrides.END, nil, "not in combat")
-combat = false fire("PLAYER_REGEN_ENABLED") eq(overrides.END, "LockedCamKeySink", "after combat")
+combat = false fire("PLAYER_REGEN_ENABLED") eq(overrides.END, "WoWForeverAccessibilityKeySink", "after combat")
 bindings.HOME = "JUMP" fire("UPDATE_BINDINGS") eq(overrides.HOME, nil, "rebound key given back")
 -- distance
 tick(1) eq(zoom, 15, "distance") zoom = 3 tick(1) eq(zoom, 15, "put back") slash("distance 30") tick(1) eq(zoom, 30, "slash")
@@ -35,15 +35,15 @@ minimum.cameraYawMoveSpeed = 1 temp.cameraYawMoveSpeed = nil tick(0.6) eq(temp.c
 readonly.cameraTerrainTilt = true temp.cameraTerrainTilt = nil saved.cameraTerrainTilt = "5" tick(1) slash("status")
 local said = table.concat(printed, "\n") assert(said:find("refused these settings: cameraTerrainTilt"), said) readonly.cameraTerrainTilt = nil
 -- window from the D-pad
-local w = LockedCamWindow local down, up = w.scripts.OnGamePadButtonDown, w.scripts.OnGamePadButtonUp
+local w = WoWForeverAccessibilitySettings local down, up = w.scripts.OnGamePadButtonDown, w.scripts.OnGamePadButtonUp
 slash("reset") down(w, "PADDDOWN") eq(w.propagate, false, "ours") down(w, "PADDRIGHT") eq(ns.Get("distance"), 16, "D-pad changes")
 tick(1) assert(ns.Get("distance") > 18, "holding repeats") up(w, "PADDRIGHT") local d = ns.Get("distance") tick(1) eq(ns.Get("distance"), d, "stops")
 down(w, "PAD3") eq(w.propagate, true, "other buttons pass") down(w, "PAD2") eq(w.shown, false, "B closes")
 combat = true slash("") eq(w.shown, false, "not in combat") combat = false slash("") eq(w.shown, true, "opens") fire("PLAYER_REGEN_DISABLED") eq(w.shown, false, "combat closes")
 -- unlock
-slash("off") eq(temp.cameraYawMoveSpeed, nil, "mouse back") eq(temp.GamePadTankTurnSpeed, nil, "stick back") eq(temp.CameraFollowPitchSpeed, "0.5", "controller UI value back") eq(next(overrides), nil, "keys back")
+slash("off") eq(temp.cameraYawMoveSpeed, nil, "mouse back") eq(temp.GamePadTankTurnSpeed, nil, "stick back") eq(temp.CameraFollowPitchSpeed, "0.5", "controller UI value back") eq(overrides.HOME, nil, "keys back") eq(overrides.MOUSEWHEELUP, nil, "wheel back")
 zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera") or name:find("^SoftTarget"), name) end
-LockedCam_ToggleLock() eq(temp.cameraYawMoveSpeed, "1", "locked again")
+WoWForeverAccessibility_ToggleLock() eq(temp.cameraYawMoveSpeed, "1", "locked again")
 -- reticle: settings, with and without the controller UI, and never the protected ones in combat
 padUI = false tick(0.6) eq(temp.SoftTargetInteract, "3", "on for keys") eq(temp.SoftTargetNameplateInteract, "1", "nameplate") eq(temp.SoftTargetInteractArc, "1", "arc")
 slash("off") eq(temp.SoftTargetInteract, "3", "works unlocked") slash("on")
@@ -51,7 +51,7 @@ combat = true slash("reticle") eq(temp.SoftTargetInteract, "3", "left alone in c
 combat = false tick(0.6) eq(temp.SoftTargetInteract, nil, "released after combat")
 padUI = true slash("reticle") eq(temp.SoftTargetInteract, nil, "the controller UI's own") eq(temp.SoftTargetNameplateInteract, "1", "nameplate again")
 -- reticle: what it shows
-local mark, say = LockedCamReticle, LockedCamPrompt
+local mark, say = WoWForeverAccessibilityReticle, WoWForeverAccessibilityPrompt
 tick(0.2) eq(say.shown, false, "nobody") eq(mark.shown, false, "nobody")
 npc = { name = "Marshal McBride", token = "nameplate2", near = false }
 local other, his = { GetUnit = function() return "nameplate1" end }, { GetUnit = function() return "nameplate2" end } plates = { other, his }
@@ -65,4 +65,4 @@ QuestFrame = CreateFrame() tick(0.2) eq(say.shown, false, "quiet while talking")
 issecretvalue = function(v) return v == "hidden" end npc.name = "hidden" tick(0.2) eq(say.name.text, "hidden", "hidden name passed on unread") issecretvalue = nil
 npc = nil tick(0.2) eq(say.shown, false, "gone") eq(mark.shown, false, "gone")
 npc = { name = "X", token = "nameplate2", near = true } slash("reticle") tick(0.2) eq(say.shown, false, "off") eq(mark.shown, false, "off")
-eq(LockedCamSelect.attributes.type, "target", "select") eq(LockedCamSelect.attributes.unit, "softinteract", "select who")
+eq(WoWForeverAccessibilitySelect.attributes.type, "target", "select") eq(WoWForeverAccessibilitySelect.attributes.unit, "softinteract", "select who")

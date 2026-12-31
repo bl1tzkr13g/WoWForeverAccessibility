@@ -1,27 +1,47 @@
-"""Runs the addon in Lua 5.1 against a small stand-in for the game's API.
-Usage: python3 run.py <addon folder> [<BlizzardInterfaceResources checkout, forever branch>]"""
+"""Runs the addon in Lua 5.1 against a small stand-in for the game.
+Usage: python3 tests/run.py [<BlizzardInterfaceResources checkout>] [<wow-ui-source checkout>] (both on the forever branch)
+With those, also checks that the settings, functions and commands the addon uses exist in the game."""
 import pathlib, re, sys
 import lupa.lua51 as lupa
-root = pathlib.Path(sys.argv[1])
-lua = lupa.LuaRuntime()
-g = lua.globals()
-lua.execute((pathlib.Path(__file__).parent / "stub.lua").read_text())
-ns = lua.table()
-files = [l.strip() for l in (root / "LockedCam.toc").read_text().splitlines() if l.strip().endswith(".lua")]
-for f in files:
-    fn, err = lua.eval("function(s,n) return loadstring(s,n) end")((root / f).read_text(), "@" + f), None
-    assert fn and not isinstance(fn, tuple), fn
-    fn("LockedCam", ns)
-g.ns = ns
-lua.execute((pathlib.Path(__file__).parent / "checks.lua").read_text())
-src = "".join((root / f).read_text() for f in files)
-if len(sys.argv) > 2:
-    res = pathlib.Path(sys.argv[2]) / "Resources"
+here = pathlib.Path(__file__).parent
+NAME = "WoWForeverAccessibility"
+root = here.parent / NAME
+files = [l.strip() for l in (root / f"{NAME}.toc").read_text().splitlines() if l.strip().endswith(".lua")]
+src = {f: (root / f).read_text() for f in files}
+seen = set()
+for checks in ("checks_camera.lua", "checks_buttons.lua"):   # each in a fresh game
+    lua = lupa.LuaRuntime()
+    g = lua.globals()
+    lua.execute((here / "stub.lua").read_text())
+    g.ns = lua.table()
+    load = lua.eval("function(s, n) return assert(loadstring(s, n)) end")
+    for f in files:
+        load(src[f], "@" + f)(NAME, g.ns)
+    load((here / checks).read_text(), "@" + checks)()
+    seen |= {str(k) for k in g.seenCVars.keys()}
+    print(checks, "passed")
+code = "".join(src.values())
+if len(sys.argv) > 1:
+    res = pathlib.Path(sys.argv[1]) / "Resources"
     cvars = {c.lower() for c in re.findall(r'\["([^"]+)"\]', (res / "CVars.lua").read_text())}
     api = set(re.findall(r'"([^"]+)"', (res / "GlobalAPI.lua").read_text()))
-    used = {str(k) for k in g.seenCVars.keys()}
-    missing = [c for c in used if c.lower() not in cvars]
+    missing = [c for c in seen | {"autoLootDefault"} if c.lower() not in cvars]
     assert not missing, missing
-    calls = {"C_CVar.GetCVar","C_CVar.SetTempCVar","C_CVar.RemoveTempCVar","GetBindingAction","GetBindingKey","SetOverrideBindingClick","ClearOverrideBindings","InCombatLockdown","GetCameraZoom","CameraZoomIn","CameraZoomOut","CenterCamera","GetPlayerFacing","C_GamePad.GetDeviceMappedState","C_GamePad.GetActiveDeviceID","UnitInVehicle","ConsoleExec","C_Timer.After","issecretvalue","hooksecurefunc","C_NamePlate.GetNamePlateForUnit","C_NamePlate.GetNamePlates","UnitExists","UnitName","UnitIsUnit","UnitIsGameObject","UnitIsInInteractRange","UnitHasLootInteraction","GetBindingText"}
-    for c in calls: assert c.split(".")[-1] in src, c
-    print(len(used), "settings exist on the Forever client; API missing:", sorted(calls - api))
+    calls = """C_CVar.GetCVar C_CVar.SetCVar C_CVar.SetTempCVar C_CVar.RemoveTempCVar GetBindingAction GetBindingKey GetBindingText
+        SetOverrideBindingClick ClearOverrideBindings InCombatLockdown GetCameraZoom CameraZoomIn CameraZoomOut CenterCamera GetPlayerFacing
+        C_GamePad.GetDeviceMappedState C_GamePad.GetActiveDeviceID UnitInVehicle ConsoleExec C_Timer.After issecretvalue hooksecurefunc
+        C_NamePlate.GetNamePlateForUnit C_NamePlate.GetNamePlates UnitExists UnitName UnitIsUnit UnitIsGameObject UnitIsInInteractRange
+        UnitHasLootInteraction IsKeyDown C_AddOns.IsAddOnLoaded""".split()
+    for c in calls: assert c.split(".")[-1] in code, c
+    print(len(seen) + 1, "settings exist in the game; functions missing:", sorted(set(calls) - api))
+if len(sys.argv) > 2:
+    ui = pathlib.Path(sys.argv[2]) / "Interface" / "AddOns"
+    bindings = "".join(p.read_text() for p in (ui / "Blizzard_FrameXML/Bindings_Camelot.xml", ui / "Blizzard_Gamepad/Bindings.xml", root / "Bindings.xml"))
+    commands = re.findall(r'^\t\{ ".*", "([A-Z0-9_]+)" \}', src["Buttons.lua"], re.M)
+    missing = [c for c in commands if f'name="{c}"' not in bindings]
+    assert len(commands) > 10 and not missing, missing
+    page = (ui / "Blizzard_GamepadActionBars/PageUnit.lua").read_text()
+    assert 'SetParentKey("ChangePageButton")' in page and "PageUnitMixin:GetCurrentPage()" in page
+    assert "PageUnit.actionBars.topBar.Right.ActionButton2" in (ui / "Blizzard_GamepadActionBars/MainActionBarFrame.lua").read_text()
+    assert "InputBindingManager:IsOnlyCoreBindingSetActive()" in (ui / "Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua").read_text()
+    print(len(commands), "menu commands and the action bar parts exist in the game")
