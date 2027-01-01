@@ -36,13 +36,13 @@ readonly.cameraTerrainTilt = true temp.cameraTerrainTilt = nil saved.cameraTerra
 local said = table.concat(printed, "\n") assert(said:find("refused these settings: cameraTerrainTilt"), said) readonly.cameraTerrainTilt = nil
 -- window from the D-pad
 local w = WoWForeverAccessibilitySettings local down, up = w.scripts.OnGamePadButtonDown, w.scripts.OnGamePadButtonUp
-slash("reset") down(w, "PADDDOWN") eq(w.propagate, false, "ours") down(w, "PADDDOWN") down(w, "PADDRIGHT") eq(ns.Get("distance"), 16, "D-pad changes")
+slash("reset") down(w, "PADDDOWN") eq(w.propagate, false, "ours") down(w, "PADDDOWN") down(w, "PADDDOWN") down(w, "PADDRIGHT") eq(ns.Get("distance"), 16, "D-pad changes")
 tick(1) assert(ns.Get("distance") > 18, "holding repeats") up(w, "PADDRIGHT") local d = ns.Get("distance") tick(1) eq(ns.Get("distance"), d, "stops")
 down(w, "PAD3") eq(w.propagate, true, "other buttons pass") down(w, "PAD2") eq(w.shown, false, "B closes")
 combat = true slash("") eq(w.shown, false, "not in combat") combat = false slash("") eq(w.shown, true, "opens") fire("PLAYER_REGEN_DISABLED") eq(w.shown, false, "combat closes")
 -- unlock
 slash("lock") eq(temp.cameraYawMoveSpeed, nil, "mouse back") eq(temp.GamePadTankTurnSpeed, nil, "stick back") eq(temp.CameraFollowPitchSpeed, "0.5", "controller UI value back") eq(overrides.HOME, nil, "keys back") eq(overrides.MOUSEWHEELUP, nil, "wheel back")
-zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera") or name:find("^SoftTarget") or name:find("^GamePadEmulate") or name == "instantQuestText", name) end
+zoom = 5 tick(2) eq(zoom, 5, "free zoom") for name in pairs(temp) do assert(name:find("^Camera") or name:find("^SoftTarget") or name:find("^GamePadEmulate") or name == "instantQuestText" or name == "GamePadEnable", name) end
 WoWForeverAccessibility_ToggleLock() eq(temp.cameraYawMoveSpeed, "1", "locked again")
 -- reticle: settings, with and without the controller UI, and never the protected ones in combat
 padUI = false tick(0.6) eq(temp.SoftTargetInteract, "3", "on for keys") eq(temp.SoftTargetNameplateInteract, "1", "nameplate") eq(temp.SoftTargetInteractArc, "1", "arc")
@@ -59,7 +59,7 @@ tick(0.2) eq(say.shown, true, "prompt") eq(say.name.text, "Marshal McBride", "na
 npc.near = true tick(0.2) eq(say.hint.text, "Press <PAD3> to talk", "near")
 npc.loot = true tick(0.2) eq(say.hint.text, "Press <PAD3> to loot", "loot") npc.loot = nil
 npc.object = true tick(0.2) eq(say.hint.text, "Press <PAD3> to use", "object") npc.object = nil
-padUI = false tick(0.2) assert(say.hint.text:find("Turn on controller mode"), say.hint.text) bindings.F = "INTERACTTARGET" tick(0.2) eq(say.hint.text, "Press <F> to talk", "key")
+padUI = false tick(0.2) assert(say.hint.text:find("Set a button for Interact"), say.hint.text) bindings.F = "INTERACTTARGET" tick(0.2) eq(say.hint.text, "Press <F> to talk", "key")
 plates = {} tick(0.2) eq(mark.parent, say, "no nameplate: on the prompt") eq(say.shown, true, "still the name") plates = { his } tick(0.2) eq(mark.shown, true, "back")
 QuestFrame = CreateFrame() tick(0.2) eq(say.shown, false, "quiet while talking") QuestFrame:Hide() tick(0.2) eq(say.shown, true, "after")
 issecretvalue = function(v) return v == "hidden" end npc.name = "hidden" tick(0.2) eq(say.name.text, "hidden", "hidden name passed on unread") issecretvalue = nil
@@ -75,13 +75,18 @@ npc.noIcon = true tick(0.2) eq(mark.shown, false, "no icon, no brackets") npc.no
 npc = { name = "Y", token = "nameplate2", near = true } plates = { his } tick(0.2) eq(mark.parent, his, "back on a person") eq(say.icon.shown, false, "no icon for people")
 -- X without controller mode: only with a controller, and only if no key is set
 bindings.F = nil tick(0.6) eq(overrides.PAD3, nil, "no controller") pads = { 1 } tick(0.6) eq(overrides.PAD3, "INTERACTTARGET", "X talks") eq(say.hint.text, "Press <PAD3> to talk", "says X")
-combat = true bindings.F = "INTERACTTARGET" tick(0.6) eq(overrides.PAD3, "INTERACTTARGET", "kept in combat") combat = false tick(0.6) eq(overrides.PAD3, nil, "own key wins") eq(say.hint.text, "Press <F> to talk", "says F")
-bindings.F = nil tick(0.6) padUI = true tick(0.6) eq(overrides.PAD3, nil, "controller mode has its own X")
--- turning controller mode on from the window, and never off
-padUI = false slash("") if not w.shown then slash("") end for _ = 1, 2 do down(w, "PADDUP") end down(w, "PAD1") eq(kept.InputDeviceInterfaceStyle, "1", "mode on") eq(reloads, 1, "reloaded")
-eq(ns.ControllerUI(), true, "is on") down(w, "PAD1") eq(reloads, 1, "already on: nothing") padUI = false combat = true down(w, "PAD1") eq(reloads, 1, "not in combat") combat = false
-
+bindings.F = "INTERACTTARGET" tick(0.6) eq(overrides.PAD3, "INTERACTTARGET", "a keyboard key is no button") bindings.F = nil combat = true bindings.PAD6 = "INTERACTTARGET" tick(0.6) eq(overrides.PAD3, "INTERACTTARGET", "kept in combat") combat = false tick(0.6) eq(overrides.PAD3, nil, "own button wins") eq(say.hint.text, "Press <PAD6> to talk", "says PAD6")
+bindings.PAD6 = nil tick(0.6) padUI = true tick(0.6) eq(overrides.PAD3, nil, "controller mode has its own X")
+-- the two switches: the controller, and the game's controller screen
+padUI = false slash("") if not w.shown then slash("") end ns.Reset() for _ = 1, 30 do down(w, "PADDDOWN") end
 local function rowText() for _, f in ipairs(frames) do if f.data and f.highlight.shown then return f.data.text and f.data.text() or f.data.label end end end
+local function go(text) for _ = 1, 40 do if rowText():find(text, 1, true) then return end down(w, "PADDDOWN") end error("no row " .. text) end
+go("Controller: On") eq(temp.GamePadEnable, "1", "controller on") down(w, "PAD1") eq(temp.GamePadEnable, "1", "asks first") assert(rowText():find("Press again")) down(w, "PADDDOWN") eq(rowText(), "Controller screen: Off", "apart") go("Controller: On")
+down(w, "PAD1") down(w, "PAD1") eq(temp.GamePadEnable, "0", "controller off") eq(reloads, 0, "no reload") eq(overrides.PAD3, nil, "no X") eq(WoWForeverAccessibilityNotice ~= nil, true, "notice") eq(padUI, false, "screen untouched") tick(0.2) eq(WoWForeverAccessibilityNotice.shown, true, "says so")
+WoWForeverAccessibilityNotice.scripts.OnClick() tick(0.2) eq(temp.GamePadEnable, "1", "back") eq(WoWForeverAccessibilityNotice.shown, false, "line gone") slash("controller off") eq(temp.GamePadEnable, "0", "typed") down(w, "PAD1") eq(temp.GamePadEnable, "1", "one press turns it on")
+go("Controller screen: Off") down(w, "PAD1") eq(kept.InputDeviceInterfaceStyle, "1", "mode on") eq(reloads, 1, "reloaded")
+eq(ns.ControllerUI(), true, "is on") eq(ns.Get("screenBefore"), false, "remembered") combat = true down(w, "PAD1") eq(reloads, 1, "not in combat") combat = false down(w, "PAD1") eq(padUI, false, "off again") eq(reloads, 2, "reloaded") eq(ns.Get("screenBefore"), nil, "as it was") eq(temp.GamePadEnable, "1", "controller still on") down(w, "PAD1") eq(padUI, true, "on") reloads = 1
+
 -- the whole addon off and on: everything the game had comes back
 padUI = true plates, npc = { his }, { name = "Y", token = "nameplate2", near = true } ns.Set("shoulder", 2) zoom = 30 tick(1) eq(saved.autoLootDefault, "1", "auto loot on")
 combat = true slash("off") eq(ns.Get("on"), true, "not in combat") combat = false

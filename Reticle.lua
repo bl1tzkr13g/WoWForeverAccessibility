@@ -116,7 +116,7 @@ end
 
 local function Hint(near)
 	local key = ns.InteractKey()
-	if not key then return "Type /access and choose Turn on controller mode" end
+	if not key then return "Set a button for Interact With Target in the game's Options" end
 	local button = GetBindingText(key)
 	if not near then return "Walk closer" end
 	local verb = "talk"

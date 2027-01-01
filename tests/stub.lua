@@ -113,7 +113,7 @@ function M:GetAttribute(n) return self.attributes[n] end
 function M:RunAttribute(n, ...) return snippet(self, "self,...", self.attributes[n], ...) end
 function M:SetFrameRef(n, f) self.refs[n] = f end
 function M:GetFrameRef(n) return self.refs[n] end
-function M:ClearBindings() assert(inSecure > 0) for k, v in pairs(overrides) do if k:find("PAD") and not v:find("Answer") then overrides[k] = nil end end end   -- only its own
+function M:ClearBindings() assert(inSecure > 0) for k, v in pairs(overrides) do if k:find("PAD") and not v:find("Answer") and v ~= "INTERACTTARGET" then overrides[k] = nil end end end   -- only its own
 function M:SetBindingClick(p, k, n, b) assert(inSecure > 0 and p and _G[n]) overrides[k] = "CLICK " .. n .. ":" .. (b or "LeftButton") end
 function M:SetBinding(p, k, c) assert(inSecure > 0 and p) overrides[k] = c end
 function SecureHandlerSetFrameRef(f, n, r) assert(f.secure) f.refs[n] = r end
@@ -160,6 +160,13 @@ function point(x, y)
 	if changed and click and temp.GamePadStickAxisButtons == "1" then _G[click]:Click("stick", x == 0 and y == 0) end
 	tick(0.05)
 end
+-- the normal screen's windows
+somethingOpen = {}
+function GetUIPanel(place) return somethingOpen[place] end
+function IsAnyBagOpen() return somethingOpen.bag or false end
+GameMenuFrame, SettingsPanel = CreateFrame(), CreateFrame()
+GameMenuFrame.shown, SettingsPanel.shown = false, false
+function StaticPopup_ForEachShownDialog(f) for _, d in ipairs(GamepadMode.PopupHandler.visiblePopups) do f(d) end end
 -- the game's popups that don't take the buttons
 GamepadMode = { PopupHandler = { visiblePopups = {} } }
 answers = {}

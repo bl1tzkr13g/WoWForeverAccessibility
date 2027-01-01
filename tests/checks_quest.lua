@@ -7,7 +7,7 @@ local function badge(atlas) for _, f in ipairs(frames) do if f.icon and f.icon.a
 local A, B = "gamepad-xbox1-buttona-normal", "gamepad-xbox1-buttonb-normal"
 fire("ADDON_LOADED", "WoWForeverAccessibility") fire("PLAYER_ENTERING_WORLD") WoWForeverAccessibilitySettings:Hide()
 -- controller mode off, no controller: nothing to say, but quest windows answer
-tick(2) none("no window") eq(WoWForeverAccessibilityOffer.shown, false, "no controller, no offer") eq(temp.instantQuestText, "1", "Accept ready at once")
+tick(2) none("no window") eq(temp.instantQuestText, "1", "Accept ready at once")
 questOpen("Detail") eq(badge(A), true, "A on Accept") eq(badge(B), true, "B on Decline") eq(hint(), nil, "nothing to scroll") expect("PAD1", "accept") expect("PAD2", "decline")
 -- held from before: letting go answers nothing
 questOpen(nil) held.PAD1 = true questOpen("Detail") local before = #did WoWForeverAccessibilityAnswer:Click("PAD1", true) held.PAD1 = nil eq(#did, before, "release")
@@ -28,13 +28,12 @@ questOpen(nil) none("closed") eq(hint(), nil, "no hint") eq(badge(A), false, "no
 GossipFrame.shown = true tick(0.1) expect("PAD1", "gossip 1") press("PADDDOWN") eq(gossipAt, 2, "in view") expect("PAD1", "gossip 2") expect("PAD2", "gossip goodbye") GossipFrame.shown = false tick(0.1) none("closed too")
 -- combat
 questOpen("Detail") fire("PLAYER_REGEN_DISABLED") combat = true tick(0.2) none("combat") eq(badge(A), false, "nothing promised") combat = false tick(0.1) expect("PAD1", "accept")
--- controller mode is off, with a controller: says so, and A turns it on
-pads = { 1 } tick(0.5) eq(WoWForeverAccessibilityOffer.shown, false, "not over a quest") questOpen(nil) eq(WoWForeverAccessibilityOffer.shown, true, "asks") eq(overrides.PAD1, nil, "a jump isn't an answer") tick(1.2)
-press("PAD2") eq(WoWForeverAccessibilityOffer.shown, false, "not now") eq(WoWForeverAccessibilityNotice.shown, true, "but still says so") none("keys back")
-WoWForeverAccessibilityNotice.scripts.OnClick() tick(1.5) press("PAD1") eq(reloads, 1, "reload") eq(padUI, true, "on") tick(1) none("done") eq(WoWForeverAccessibilityOffer.shown, false, "gone") eq(WoWForeverAccessibilityNotice.shown, false, "line gone")
+-- a controller on the normal screen: a quest has the buttons, and nothing nags
+pads = { 1 } tick(1.5) expect("PAD1", "accept") eq(WoWForeverAccessibilityHeader:GetAttribute("state-window"), "yes", "the rest makes way") questOpen(nil) tick(0.2) none("keys back") eq(WoWForeverAccessibilityNotice.shown, false, "no nagging") eq(overrides.PAD1, "JUMP", "A jumps")
+questOpen("Detail") ns.Set("controller", false) tick(0.2) none("controller off") ns.Set("controller", true) questOpen(nil) padUI = true tick(0.2)
 -- controller mode on: the game answers, LB and RB scroll
 uiFocus = true questOpen("Detail") tick(1) eq(overrides.PAD1, nil, "the game's A") eq(overrides.PADDUP, nil, "and D-pad") eq(hint(), "LB / RB: scroll", "scroll hint") QuestDetailScrollFrame.at = 0 press("PADRSHOULDER") eq(QuestDetailScrollFrame.at, 100, "RB") press("PADLSHOULDER") eq(QuestDetailScrollFrame.at, 0, "LB") QuestDetailScrollFrame.range = 0 tick(0.1) none("nothing to scroll")
 -- and if the window didn't get the buttons
 uiFocus = false tick(1) expect("PAD1", "accept") expect("PAD2", "decline") eq(WoWForeverAccessibilityHeader:GetAttribute("wheel"), 0, "no wheel") questOpen(nil) tick(0.2) eq(overrides.PADFORWARD, "CLICK WoWForeverAccessibilityMenu:toggle", "menu back")
 -- off
-padUI = false questOpen("Detail") ns.Set("yButton", false) tick(0.2) none("buttons off") eq(temp.instantQuestText, nil, "setting back") ns.Set("yButton", true) tick(0.2) expect("PAD1", "accept") SlashCmdList.WFACCESS("off") tick(0.2) none("addon off") eq(temp.instantQuestText, nil, "setting back") eq(WoWForeverAccessibilityOffer.shown, false, "no offer")
+padUI = false questOpen("Detail") ns.Set("yButton", false) tick(0.2) none("buttons off") eq(temp.instantQuestText, nil, "setting back") ns.Set("yButton", true) tick(0.2) expect("PAD1", "accept") SlashCmdList.WFACCESS("off") tick(0.2) none("addon off") eq(temp.instantQuestText, nil, "setting back")

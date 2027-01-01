@@ -25,7 +25,7 @@ if len(sys.argv) > 1:
     res = pathlib.Path(sys.argv[1]) / "Resources"
     cvars = {c.lower() for c in re.findall(r'\["([^"]+)"\]', (res / "CVars.lua").read_text())}
     api = set(re.findall(r'"([^"]+)"', (res / "GlobalAPI.lua").read_text()))
-    missing = [c for c in seen | {"autoLootDefault", "InputDeviceInterfaceStyle"} if c.lower() not in cvars]
+    missing = [c for c in seen | {"autoLootDefault", "InputDeviceInterfaceStyle", "GamePadEnable", "GamePadEmulateCtrl", "GamePadEmulateShift"} if c.lower() not in cvars]
     assert not missing, missing
     calls = """C_CVar.GetCVar C_CVar.SetCVar C_CVar.SetTempCVar C_CVar.RemoveTempCVar GetBindingAction GetBindingKey GetBindingText
         SetOverrideBindingClick ClearOverrideBindings InCombatLockdown GetCameraZoom CameraZoomIn CameraZoomOut CenterCamera GetPlayerFacing
@@ -41,7 +41,7 @@ if len(sys.argv) > 1:
 if len(sys.argv) > 2:
     ui = pathlib.Path(sys.argv[2]) / "Interface" / "AddOns"
     bindings = "".join(p.read_text() for p in (ui / "Blizzard_FrameXML/Bindings_Camelot.xml", ui / "Blizzard_GroupFinder_VanillaStyle/Bindings.xml", ui / "Blizzard_Gamepad/Bindings.xml", root / "Bindings.xml"))
-    commands = re.findall(r'^\t\{ ".*?", (?:"[A-Z_]+", )?"([A-Z0-9_]+)"', src["Buttons.lua"], re.M)
+    commands = re.findall(r'^\t\{ ".*?", (?:"[A-Z_]+", )?"([A-Z0-9_]+)"', src["Buttons.lua"], re.M) + re.findall(r'SetBinding\(true, "\w+", "(\w+)"\)', src["Buttons.lua"])
     commands.remove("BLIZZARD_STORE")   # a label: the shop has no command, so its button is pressed
     missing = [c for c in commands if f'name="{c}"' not in bindings]
     assert len(commands) > 10 and not missing, missing

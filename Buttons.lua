@@ -1,4 +1,4 @@
--- Buttons.lua: reaches the parts of the game's controller mode that need a second
+-- Buttons.lua: reaches the parts of the game's controller screen that need a second
 -- stick, triggers or held button combinations, using only the left stick, the
 -- D-pad, A, B, X, Y, LB, RB and Menu, one press at a time.
 --
@@ -7,6 +7,10 @@
 -- hold. With the wheels turned off, the D-pad is the game's own, and Y turns its page.
 -- Outside combat Menu opens a menu whose rows are the game's own key binding commands.
 -- The key changes are made by a secure header, so they also work in combat.
+--
+-- On the game's normal screen (its "Gamepad UI" off) the game gives the controller
+-- little to do, so there RB, LB, A and B are set here too, to what they do on the
+-- controller screen.
 local ADDON, ns = ...
 
 -- The left side of the menu is the game's row of small buttons, as the game shows it:
@@ -24,7 +28,8 @@ local MICRO = {
 	{ "StoreMicroButton", "BLIZZARD_STORE", "CLICK WoWForeverAccessibilityStore" },
 	{ "MainMenuMicroButton", "MAINMENU_BUTTON", "TOGGLEGAMEMENU" },
 }
--- The right side: label, command, and the game's picture for it.
+-- The right side: label, command, the game's picture for it, and whether it only
+-- works on the controller screen.
 local EXTRA = {
 	{ "Accessibility settings", "WFACCESS_SETTINGS", "Interface\\Icons\\INV_Misc_Spyglass_03" },
 	{ "Bags", "OPENALLBAGS", "gamepad-radial-icon-bags" },
@@ -33,8 +38,8 @@ local EXTRA = {
 	{ "Put the camera behind me", "WFACCESS_RECENTER", "gamepad-radial-icon-inspecthud-up" },
 	{ "Target myself", "TARGETSELF", "gamepad-radial-icon-targeting-up" },
 	{ "Follow my target", "FOLLOWTARGET", "Interface\\Icons\\Ability_Tracking" },
-	{ "Target's options (trade...)", "CLICK WoWForeverAccessibilityInspect", "gamepad-radial-icon-group-up" },
-	{ "Move to an open window", "TOGGLEUIFOCUS", "gamepad-radial-icon-controllermap" },
+	{ "Target's options (trade...)", "CLICK WoWForeverAccessibilityInspect", "gamepad-radial-icon-group-up", true },
+	{ "Move to an open window", "TOGGLEUIFOCUS", "gamepad-radial-icon-controllermap", true },
 }
 
 ---------------------------------------------------------------------------
@@ -47,7 +52,8 @@ ns.header = header
 -- One place decides what every button does, from these attributes:
 -- state-combat, state-window (yes: a game window has the buttons,
 -- off: the player or the game has this turned off), state-wheel (yes: the wheels
--- are on), state-popup (a question of the game's is up: "a" if A can answer it, "ab"
+-- are on), state-plain (yes: the game's normal screen), state-close (yes: B closes a
+-- window there), state-popup (a question of the game's is up: "a" if A can answer it, "ab"
 -- if B can too), menu (1: open) and wheel (0, or the one that's open: 1 up, 2 right, 3
 -- down, 4 left).
 header:SetAttribute("update", [[
@@ -63,7 +69,18 @@ header:SetAttribute("update", [[
 	local stickCatcher = self:GetFrameRef("stickCatcher")
 	if wheel then stickCatcher:Show() else stickCatcher:Hide() end
 	if not free then return end
+	local plain = self:GetAttribute("state-plain") == "yes"
 	if self:GetAttribute("menu") ~= 1 then
+		if plain then
+			self:SetBinding(true, "PADRSHOULDER", "TARGETNEARESTENEMY")
+			self:SetBinding(true, "PADLSHOULDER", "TARGETNEARESTFRIEND")
+			self:SetBinding(true, "PAD1", "JUMP")
+			if not combat and self:GetAttribute("state-close") == "yes" then
+				self:SetBinding(true, "PAD2", "TOGGLEGAMEMENU")
+			else
+				self:SetBindingClick(true, "PAD2", "WoWForeverAccessibilityStop", "LeftButton")
+			end
+		end
 		if usesWheel then
 			self:SetBindingClick(true, "PADDUP", "WoWForeverAccessibilityWheel", "1")
 			self:SetBindingClick(true, "PADDRIGHT", "WoWForeverAccessibilityWheel", "2")
@@ -77,7 +94,7 @@ header:SetAttribute("update", [[
 		end
 		if usesWheel then
 			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityWheel", "y")
-		else
+		elseif not plain then
 			self:SetBindingClick(true, "PAD4", "WoWForeverAccessibilityPage", "LeftButton")
 		end
 		-- In combat, Menu is the game's own: its game menu.
@@ -113,10 +130,10 @@ header:SetAttribute("update", [[
 		self:SetBinding(true, "PAD1", command)
 	end
 ]])
-for _, state in ipairs({ "combat", "window", "wheel", "popup" }) do
+for _, state in ipairs({ "combat", "window", "wheel", "popup", "plain", "close" }) do
 	header:SetAttribute("_onstate-" .. state, [[ self:RunAttribute("update") ]])
 end
-header:SetAttribute("_onstate-close", [[ self:SetAttribute("menu", 0) self:RunAttribute("update") ]])
+header:SetAttribute("_onstate-done", [[ self:SetAttribute("menu", 0) self:RunAttribute("update") ]])
 header:SetAttribute("menu", 0)
 header:SetAttribute("row", 1)
 header:SetAttribute("rows", 1)
@@ -165,11 +182,14 @@ end
 local pageButton = MakePresser("WoWForeverAccessibilityPage")
 local inspectButton = MakePresser("WoWForeverAccessibilityInspect")
 local storeButton = MakePresser("WoWForeverAccessibilityStore")
+local stopButton = MakePresser("WoWForeverAccessibilityStop")
+stopButton:SetAttribute("type", "macro")
+stopButton:SetAttribute("macrotext", "/stopcasting\n/cleartarget [nocombat]")
 local acceptButton = MakePresser("WoWForeverAccessibilityAccept")
 local declineButton = MakePresser("WoWForeverAccessibilityDecline")
 
 ---------------------------------------------------------------------------
--- What the game's controller mode is doing (only ever read, never changed)
+-- What the game's controller screen is doing (only ever read, never changed)
 ---------------------------------------------------------------------------
 
 local function PageUnit() return GamepadMainActionBarFrame and GamepadMainActionBarFrame.PageUnit end
@@ -186,8 +206,17 @@ local function WindowHasButtons()
 end
 
 local function WindowState()
-	if not ns.ControllerUI() or not ns.On("yButton") then return "off" end
+	if not ns.ControllerWorks() or not ns.On("yButton") then return "off" end
 	return WindowHasButtons() and "yes" or "no"
+end
+
+-- On the normal screen: is there something open that Escape would close?
+local function SomethingOpen()
+	if GameMenuFrame:IsShown() or SettingsPanel:IsShown() or IsAnyBagOpen() then return true end
+	for _, place in ipairs({ "left", "center", "right", "doublewide", "fullscreen" }) do
+		if GetUIPanel(place) then return true end
+	end
+	return false
 end
 
 local function WheelState() return ns.On("wheel") and "yes" or "no" end
@@ -197,7 +226,7 @@ local ready = false   -- Setup() has run
 -- The D-pad's tap or hold rests on some game settings (see Wheel.lua). Core.lua asks
 -- for them while neither a window nor our menu has the D-pad.
 function ns.WantsHold()
-	return ready and ns.On("yButton") and ns.On("wheel") and ns.ControllerUI()
+	return ready and ns.On("yButton") and ns.On("wheel") and ns.ControllerWorks()
 		and (InCombatLockdown() or not (WindowHasButtons() or header:GetAttribute("menu") == 1))
 end
 
@@ -219,7 +248,9 @@ local function UpdateRows()
 	end
 	table.sort(micro, function(a, b) return a.button.layoutIndex < b.button.layoutIndex end)
 	leftRows = #micro
-	for _, entry in ipairs(EXTRA) do micro[#micro + 1] = { label = entry[1], command = entry[2], icon = entry[3] } end
+	for _, entry in ipairs(EXTRA) do
+		if not entry[4] or ns.ControllerUI() then micro[#micro + 1] = { label = entry[1], command = entry[2], icon = entry[3] } end
+	end
 	rows = micro
 	for i, row in ipairs(rows) do
 		if header:GetAttribute("command" .. i) ~= row.command then header:SetAttribute("command" .. i, row.command) end
@@ -228,13 +259,29 @@ local function UpdateRows()
 	if header:GetAttribute("left") ~= leftRows then header:SetAttribute("left", leftRows) end
 end
 
-local function Setup()
-	if ready or InCombatLockdown() or not ns.ControllerUI() then return end
+-- The screen can also be switched in the game's own options, so this is looked at
+-- again and again. Out of combat.
+local function UpdateScreen()
 	local unit = PageUnit()
-	if not (unit and unit.PageTracker and unit.PageTracker.ChangePageButton) then return end
+	local changer = unit and unit.PageTracker and unit.PageTracker.ChangePageButton
+	if changer and pageButton:GetAttribute("clickbutton") ~= changer then
+		pageButton:SetAttribute("clickbutton", changer)
+		inspectButton:SetAttribute("clickbutton", unit.actionBars.topBar.Right.ActionButton2)
+	end
+	local plain = ns.ControllerUI() and "no" or "yes"
+	if header:GetAttribute("state-plain") ~= plain then header:SetAttribute("state-plain", plain) end
+	local close = plain == "yes" and SomethingOpen() and "yes" or "no"
+	if header:GetAttribute("state-close") ~= close then header:SetAttribute("state-close", close) end
+end
+
+local function Setup()
+	if ready or InCombatLockdown() or not ns.ControllerWorks() then return end
+	if ns.ControllerUI() then
+		local unit = PageUnit()
+		if not (unit and unit.PageTracker and unit.PageTracker.ChangePageButton) then return end
+	end
 	ready = true
-	pageButton:SetAttribute("clickbutton", unit.PageTracker.ChangePageButton)
-	inspectButton:SetAttribute("clickbutton", unit.actionBars.topBar.Right.ActionButton2)
+	UpdateScreen()
 	storeButton:SetAttribute("clickbutton", StoreMicroButton)
 	UpdateRows()
 	ns.SetupWheel()
@@ -251,7 +298,7 @@ end
 -- Popups that don't take the buttons
 ---------------------------------------------------------------------------
 
--- In controller mode A accepts and B declines in the game's windows and popups.
+-- On the controller screen A accepts and B declines in the game's windows and popups.
 -- But questions that come from someone or something else (an invite, a trade, a
 -- resurrection) are left without the buttons, so that a jump can't answer them, and
 -- the game's way to reach them needs a button this player doesn't have. So here A
@@ -273,14 +320,25 @@ popupHint:Hide()
 
 local function Usable(button) return button and button:IsShown() and button:IsEnabled() end
 
-local function UpdatePopup(elapsed)   -- out of combat only
-	local handler = GamepadMode and GamepadMode.PopupHandler
+-- On the normal screen no popup listens to the controller, so there it's all of them,
+-- apart from the ones about addons.
+local function PopupToAnswer()
 	local found
-	if ns.On("yButton") and ns.ControllerUI() and handler and not WindowHasButtons() then
-		for _, dialog in ipairs(handler.visiblePopups or {}) do
-			if ANSWERABLE[dialog.which] and dialog:IsShown() then found = dialog break end
+	if ns.ControllerUI() then
+		local handler = GamepadMode and GamepadMode.PopupHandler
+		for _, dialog in ipairs(handler and handler.visiblePopups or {}) do
+			if not found and ANSWERABLE[dialog.which] and dialog:IsShown() then found = dialog end
 		end
+	else
+		StaticPopup_ForEachShownDialog(function(dialog)
+			if not found and dialog.which and not dialog.which:find("^ADDON") then found = dialog end
+		end)
 	end
+	return found
+end
+
+local function UpdatePopup(elapsed)   -- out of combat only
+	local found = ns.On("yButton") and ns.ControllerWorks() and not WindowHasButtons() and PopupToAnswer() or nil
 	local which = found and found.which
 	if popup ~= which then popup, popupFor = which, 0 end
 	local state = "no"
@@ -288,7 +346,7 @@ local function UpdatePopup(elapsed)   -- out of combat only
 		popupFor = popupFor + elapsed
 		local one, two = found:GetButton1(), found:GetButton2()
 		local was = header:GetAttribute("state-popup")
-		local armed = popupFor >= ANSWERABLE[which] and ((was or "no") ~= "no" or not (IsKeyDown("PAD1") or IsKeyDown("PAD2")))
+		local armed = popupFor >= (ANSWERABLE[which] or 1.5) and ((was or "no") ~= "no" or not (IsKeyDown("PAD1") or IsKeyDown("PAD2")))
 		if armed and Usable(one) then
 			-- The second button of the death popup isn't a "no" but another way back.
 			state = which ~= "DEATH" and Usable(two) and "ab" or "a"
@@ -436,12 +494,12 @@ local function Show(elapsed)
 			for i, line in ipairs(lines) do line.highlight:SetShown(i == row) end
 		end
 	end
-	reminder:SetShown(ns.Get("reminder") and ns.On("yButton") and ns.ControllerUI())
+	reminder:SetShown(ns.Get("reminder") and ready and ns.On("yButton") and ns.ControllerWorks())
 	local combat = header:GetAttribute("state-combat") == "yes"
 	if wheels then
 		reminder.text:SetText(combat and "Y: change an action" or "Menu button: menu     Hold D-pad: change an action")
 	else
-		reminder.text:SetText(("%sY: next page     D-pad page %d"):format(combat and "" or "Menu button: menu     ", page))
+		reminder.text:SetText(not ns.ControllerUI() and "Menu button: menu" or ("%sY: next page     D-pad page %d"):format(combat and "" or "Menu button: menu     ", page))
 	end
 	popupHint:SetShown(not combat and header:GetAttribute("wheel") == 0 and not open and (header:GetAttribute("state-popup") or "no") ~= "no")
 	ns.ShowWheel(elapsed, PageUnit())
@@ -464,7 +522,7 @@ local function CloseAfterPress()
 		aWasDown = "pressed"
 	elseif aWasDown == "pressed" and not down then
 		aWasDown, closes = nil, closes + 1
-		header:SetAttribute("state-close", closes)
+		header:SetAttribute("state-done", closes)
 	elseif aWasDown == nil then
 		-- A held from before the menu opened doesn't count until it's let go.
 		if not down then aWasDown = false end
@@ -491,7 +549,7 @@ events:SetScript("OnEvent", function(_, event, arg)
 				return
 			end
 			if not ready and not InCombatLockdown() then
-				ns.Print("controller mode is off, so the Menu button has no menu yet. Type /access and choose Turn on controller mode.")
+				ns.Print(ns.Get("controller") and "no controller found yet. The menu and the D-pad start working when one is connected." or "the controller is switched off. Type /access to turn it on.")
 			end
 			if ready and not ns.Get("seenButtons") then
 				ns.Keep("seenButtons", true)
@@ -517,6 +575,7 @@ events:SetScript("OnUpdate", function(_, elapsed)
 			heldBefore = ns.WantsHold()
 			ns.HoldSettings()
 		end
+		UpdateScreen()
 		ns.UpdateNative()
 		local wheel = WheelState()
 		if header:GetAttribute("state-wheel") ~= wheel then header:SetAttribute("state-wheel", wheel) end
@@ -532,8 +591,8 @@ events:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 function ns.ButtonStatus()
-	ns.Print(("Buttons %s. Controller mode %s, ability page %d, combat %s, a window has the buttons: %s."):format(
-		ready and "ready" or "not ready", ns.ControllerUI() and "on" or "off", CurrentPage(),
+	ns.Print(("Buttons %s. Controller %s, controller screen %s, ability page %d, combat %s, a window has the buttons: %s."):format(
+		ready and "ready" or "not ready", ns.ControllerWorks() and "on" or "off", ns.ControllerUI() and "on" or "off", CurrentPage(),
 		tostring(header:GetAttribute("state-combat")), tostring(header:GetAttribute("state-window"))))
 	ns.Print(("D-pad wheels: %s. The game times up: %s, right: %s, down: %s."):format(tostring(header:GetAttribute("state-wheel")),
 		tostring(header:GetAttribute("native1")), tostring(header:GetAttribute("native2")), tostring(header:GetAttribute("native3"))))

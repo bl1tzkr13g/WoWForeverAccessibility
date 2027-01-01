@@ -1,10 +1,10 @@
 -- Quest.lua: A accepts, continues or completes and B declines as soon as a quest
--- window opens, and A turns on controller mode when it's off.
+-- window opens.
 --
--- In controller mode the game's quest windows do this themselves. Outside it they
+-- On the controller screen the game's quest windows do this themselves. Elsewhere they
 -- only listen to a mouse, so here the buttons are pressed for the player. That's
--- also done in controller mode if the window opened without getting the buttons.
--- What's missing in controller mode is scrolling, which needs a second stick there:
+-- also done on the controller screen if the window opened without getting the buttons.
+-- What's missing there is scrolling, which needs a second stick:
 -- LB and RB do it. Key changes are refused in combat, so all this rests then.
 local _, ns = ...
 
@@ -12,7 +12,6 @@ local PRESSER = "WoWForeverAccessibilityAnswer"
 local owner = CreateFrame("Frame")
 local bound = ""       -- the keys taken now, as one string
 local actions = {}     -- key -> what it does
-local offer            -- the "controller mode is off" box
 
 ---------------------------------------------------------------------------
 -- What's open
@@ -223,56 +222,18 @@ local function HintFor(window, full)
 end
 
 ---------------------------------------------------------------------------
--- Controller mode is off
+-- The controller is switched off
 ---------------------------------------------------------------------------
 
--- Without it there's no menu, no action wheels and no buttons in the game's windows,
--- and nothing on screen would say why. So the addon asks at each login, and after
--- "not now" a line stays on screen. The line can be clicked to ask again.
-local later = false
-local offerFor = 0
-
-local function BuildOffer()
-	offer = CreateFrame("Frame", "WoWForeverAccessibilityOffer", UIParent, "BackdropTemplate")
-	offer:SetSize(560, 170)
-	offer:SetPoint("TOP", 0, -120)
-	offer:SetFrameStrata("DIALOG")
-	offer:SetBackdrop({
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-		edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-		tile = true, tileSize = 32, edgeSize = 32,
-		insets = { left = 11, right = 12, top = 12, bottom = 11 },
-	})
-	local title = offer:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-	title:SetPoint("TOP", 0, -22)
-	title:SetText("Controller mode is off")
-	local text = offer:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
-	text:SetPoint("TOP", 0, -56)
-	text:SetText("The menu and the D-pad actions need it.\nTurning it on reloads the game screen.")
-	local keys = offer:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-	keys:SetPoint("BOTTOM", 0, 24)
-	keys:SetText("A: turn it on     B: not now")
-	offer:Hide()
-end
-BuildOffer()
-
+-- Nothing on the controller can turn it on again, so a line that can be clicked says so.
 local notice = CreateFrame("Button", "WoWForeverAccessibilityNotice", UIParent)
 notice:SetSize(520, 28)
 notice:SetPoint("TOP", 0, -90)
 notice.text = notice:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 notice.text:SetPoint("CENTER")
-notice.text:SetText("Controller mode is off: no menu or D-pad actions. Click here or type /access")
-notice:SetScript("OnClick", function() later = false end)
+notice.text:SetText("The controller is switched off. Click here to turn it on.")
+notice:SetScript("OnClick", function() ns.Set("controller", true) end)
 notice:Hide()
-
-local OFFER_KEYS = {
-	PAD1 = function() ns.TurnOnControllerMode() end,
-	PAD2 = function() later = true end,
-}
-
-local function ModeIsMissing()
-	return ns.On("yButton") and not ns.ControllerUI() and ns.HasController()
-end
 
 ---------------------------------------------------------------------------
 -- Keeping up with the game
@@ -285,10 +246,10 @@ function ns.QuestHasButtons() return active end
 
 local function Update(elapsed)
 	local combat = InCombatLockdown()
-	local on = ns.On("yButton") and not combat
+	local on = ns.On("yButton") and ns.Get("controller") and not combat
 	local window = on and Current() or nil
 	local question = window and Question()
-	-- In controller mode the game's own handling comes first; it can take a moment.
+	-- On the controller screen the game's own handling comes first; it can take a moment.
 	local full = window ~= nil
 	if window and ns.ControllerUI() then
 		unfocused = ns.GameHasButtons() and 0 or unfocused + elapsed
@@ -300,19 +261,12 @@ local function Update(elapsed)
 	if window and window.id ~= seen then line = 1 end
 	seen = window and window.id
 
-	local settings = WoWForeverAccessibilitySettings and WoWForeverAccessibilitySettings:IsShown()
-	local missing = not combat and ModeIsMissing()
-	local offering = missing and not later and not window and not settings
-	offerFor = offering and offerFor + elapsed or 0
-	offer:SetShown(offering and true or false)
-	notice:SetShown(missing and later and not settings and ns.Get("reminder") and true or false)
+	notice:SetShown(ns.Get("on") and not ns.Get("controller"))
 
 	if full then
 		Bind(question and QUESTION_KEYS or WINDOW_KEYS)
 	elseif window and CanScroll(window) then
 		Bind(SCROLL_KEYS)
-	elseif offering and offerFor > 1 then   -- a jump just now shouldn't answer it
-		Bind(OFFER_KEYS)
 	else
 		Bind({})
 	end
