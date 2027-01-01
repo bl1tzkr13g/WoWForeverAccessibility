@@ -262,21 +262,27 @@ local function Disc(parent, layer, level, size, r, g, b, a)
 	return disc
 end
 
--- A round action icon with its cooldown and count.
-local function MakeSlot(parent, size)
+-- A round or square action icon with its cooldown and count.
+local function MakeSlot(parent, size, square)
 	local slot = CreateFrame("Frame", nil, parent)
 	slot:SetSize(size, size)
-	Disc(slot, "BACKGROUND", 2, size + 10, 0.55, 0.5, 0.42, 1)
-	Disc(slot, "BACKGROUND", 3, size + 2, 0.05, 0.05, 0.05, 1)
+	if not square then
+		Disc(slot, "BACKGROUND", 2, size + 10, 0.55, 0.5, 0.42, 1)
+		Disc(slot, "BACKGROUND", 3, size + 2, 0.05, 0.05, 0.05, 1)
+	end
 	slot.icon = slot:CreateTexture(nil, "ARTWORK")
 	slot.icon:SetAllPoints()
-	local mask = slot:CreateMaskTexture()
-	mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	mask:SetAllPoints(slot.icon)
-	slot.icon:AddMaskTexture(mask)
+	if square then
+		slot.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)   -- without the picture's own border
+	else
+		local mask = slot:CreateMaskTexture()
+		mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(slot.icon)
+		slot.icon:AddMaskTexture(mask)
+	end
 	slot.cooldown = CreateFrame("Cooldown", nil, slot, "CooldownFrameTemplate")
 	slot.cooldown:SetAllPoints()
-	slot.cooldown:SetSwipeTexture(CIRCLE)
+	if not square then slot.cooldown:SetSwipeTexture(CIRCLE) end
 	slot.cooldown:SetSwipeColor(0, 0, 0, 0.75)
 	slot.cooldown:SetDrawEdge(false)
 	slot.top = CreateFrame("Frame", nil, slot)   -- above the cooldown
@@ -340,76 +346,67 @@ local function DrawSlot(slot, action)
 	end
 end
 
--- The game's bar shows its own D-pad abilities, which the D-pad doesn't use now. So
--- that part of it is made see-through, and what each direction does is drawn there.
+-- The D-pad on screen: one joined cross with a square action icon on each arm. Four
+-- round icons looked like A, B, X and Y. It starts on the left of the screen and can be
+-- dragged with a mouse.
 local pad, faded, padIn = nil, nil, 0
-local ORDER = { 2, 3, 4, 1 }   -- the game counts left, up, right, down
+local ARM, EDGE, PICTURE = 48, 3, 40
+local function Bar(level, width, height, shade)
+	local bar = pad:CreateTexture(nil, "BACKGROUND", nil, level)
+	bar:SetColorTexture(shade, shade, shade, 1)
+	bar:SetSize(width, height)
+	bar:SetPoint("CENTER")
+end
 
--- The normal screen has no such part, so there they get a cross of their own, which
--- can be dragged with a mouse.
-local cross
-local function Cross()
-	if not cross then
-		cross = CreateFrame("Frame", "WoWForeverAccessibilityCross", UIParent)
-		cross:SetSize(160, 160)
-		cross:SetMovable(true)
-		cross:SetClampedToScreen(true)
-		cross:EnableMouse(true)
-		cross:RegisterForDrag("LeftButton")
-		cross:SetScript("OnDragStart", cross.StartMoving)
-		cross:SetScript("OnDragStop", function()
-			cross:StopMovingOrSizing()
-			local point, _, relative, x, y = cross:GetPoint(1)
-			ns.Keep("crossPlace", { point, relative, x, y })
-		end)
-		for i, at in ipairs({ { -52, 0 }, { 0, 52 }, { 52, 0 }, { 0, -52 } }) do
-			local place = CreateFrame("Frame", nil, cross)
-			place:SetSize(48, 48)
-			place:SetPoint("CENTER", at[1], at[2])
-			cross["ActionButton" .. i] = place
-		end
-		local place = ns.Get("crossPlace") or { "BOTTOM", "BOTTOM", 430, 190 }
-		cross:SetPoint(place[1], UIParent, place[2], place[3], place[4])
+local function BuildPad()
+	pad = CreateFrame("Frame", "WoWForeverAccessibilityPad", UIParent)
+	pad:SetFrameStrata("MEDIUM")
+	pad:SetSize(3 * ARM + 2 * EDGE, 3 * ARM + 2 * EDGE)
+	pad:SetMovable(true)
+	pad:SetClampedToScreen(true)
+	pad:EnableMouse(true)
+	pad:RegisterForDrag("LeftButton")
+	pad:SetScript("OnDragStart", pad.StartMoving)
+	pad:SetScript("OnDragStop", function()
+		pad:StopMovingOrSizing()
+		local point, _, relative, x, y = pad:GetPoint(1)
+		ns.Keep("dpadPlace", { point, relative, x, y })
+	end)
+	local place = ns.Get("dpadPlace") or { "LEFT", "LEFT", 40, 0 }   -- above the chat
+	pad:SetPoint(place[1], UIParent, place[2], place[3], place[4])
+	Bar(0, ARM + 2 * EDGE, 3 * ARM + 2 * EDGE, 0.5)
+	Bar(0, 3 * ARM + 2 * EDGE, ARM + 2 * EDGE, 0.5)
+	Bar(1, ARM, 3 * ARM, 0.1)
+	Bar(1, 3 * ARM, ARM, 0.1)
+	Bar(2, 9, 26, 0.6)
+	Bar(2, 26, 9, 0.6)
+	for i, at in ipairs({ { 0, ARM }, { ARM, 0 }, { 0, -ARM }, { -ARM, 0 } }) do   -- as in KEYS
+		pad[i] = MakeSlot(pad, PICTURE, true)
+		pad[i]:SetPoint("CENTER", at[1], at[2])
 	end
-	return cross
 end
 
 local function DrawPad(elapsed, unit)
+	local window = header:GetAttribute("state-window")
+	local shown = header:GetAttribute("state-wheel") == "yes" and window ~= nil and window ~= "off"
+	-- On the controller screen the game's bar shows its own D-pad abilities, which the
+	-- D-pad doesn't use now, so that part of it is made see-through.
 	local bars, group = unit and unit.actionBars, nil
-	local shown = header:GetAttribute("state-wheel") == "yes" and header:GetAttribute("state-window") and header:GetAttribute("state-window") ~= "off"
-	local plain = header:GetAttribute("state-plain") == "yes"
-	if shown and plain then
-		group = Cross()
-	elseif shown and bars then
+	if shown and bars and header:GetAttribute("state-plain") ~= "yes" then
 		for _, name in ipairs({ "possessBar", "stanceBar", "topBar" }) do
 			local bar = bars[name]
 			if not group and bar and bar.Left and bar:IsVisible() then group = bar.Left end
 		end
 	end
-	if cross then cross:SetShown(group == cross) end
-	if faded and faded ~= group then
-		faded:SetAlpha(1)
-		faded = nil
-	end
-	if not group then
+	if faded and faded ~= group then faded:SetAlpha(1) end
+	faded = group
+	if group then group:SetAlpha(0) end
+	if not shown then
 		if pad then pad:Hide() end
 		return
 	end
-	if not pad then
-		pad = CreateFrame("Frame", "WoWForeverAccessibilityPad", UIParent)
-		pad:SetFrameStrata("MEDIUM")
-		pad:SetAllPoints()
-		for i = 1, 4 do pad[i] = MakeSlot(pad, 48) end
-	end
+	if not pad then BuildPad() end
 	pad:Show()
-	if faded ~= group then
-		faded, padIn = group, 0
-		for i = 1, 4 do
-			pad[i]:ClearAllPoints()
-			pad[i]:SetPoint("CENTER", group["ActionButton" .. ORDER[i]], "CENTER")
-		end
-	end
-	group:SetAlpha(0)
 	padIn = padIn - elapsed
 	if padIn > 0 then return end
 	padIn = 0.1
