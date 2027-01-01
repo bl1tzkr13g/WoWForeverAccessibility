@@ -405,7 +405,10 @@ local function DrawPad(elapsed, unit)
 		if pad then pad:Hide() end
 		return
 	end
-	if not pad then BuildPad() end
+	if not pad then
+		BuildPad()
+		ns.PlaceReminder()
+	end
 	pad:Show()
 	padIn = padIn - elapsed
 	if padIn > 0 then return end
