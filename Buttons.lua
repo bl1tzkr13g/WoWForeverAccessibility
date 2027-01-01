@@ -462,7 +462,7 @@ local function FillWindow()
 end
 
 local reminder = CreateFrame("Frame", "WoWForeverAccessibilityReminder", UIParent)
-reminder:SetSize(260, 30)
+reminder:SetSize(230, 44)
 reminder:SetMovable(true)
 reminder:SetClampedToScreen(true)
 reminder:EnableMouse(true)
@@ -477,10 +477,18 @@ reminder.text = reminder:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 reminder.text:SetPoint("CENTER")
 reminder:Hide()
 
-local function PlaceReminder()
-	local place = ns.Get("reminderPlace") or { "BOTTOM", "BOTTOM", 0, 270 }
+-- Until it's dragged somewhere, it's just above the D-pad on screen, clear of the game's
+-- bars in the middle, and goes along when that is dragged.
+function ns.PlaceReminder()
+	local place, pad = ns.Get("reminderPlace"), WoWForeverAccessibilityPad
 	reminder:ClearAllPoints()
-	reminder:SetPoint(place[1], UIParent, place[2], place[3], place[4])
+	if place then
+		reminder:SetPoint(place[1], UIParent, place[2], place[3], place[4])
+	elseif pad then
+		reminder:SetPoint("BOTTOM", pad, "TOP", 0, 6)
+	else
+		reminder:SetPoint("LEFT", UIParent, "LEFT", 10, 100)
+	end
 end
 
 local function Show(elapsed)
@@ -497,9 +505,9 @@ local function Show(elapsed)
 	reminder:SetShown(ns.Get("reminder") and ready and ns.On("yButton") and ns.ControllerWorks())
 	local combat = header:GetAttribute("state-combat") == "yes"
 	if wheels then
-		reminder.text:SetText(combat and "Y: change an action" or "Menu button: menu     Hold D-pad: change an action")
+		reminder.text:SetText(combat and "Y: change an action" or "Menu button: menu\nHold D-pad: change an action")
 	else
-		reminder.text:SetText(not ns.ControllerUI() and "Menu button: menu" or ("%sY: next page     D-pad page %d"):format(combat and "" or "Menu button: menu     ", page))
+		reminder.text:SetText(not ns.ControllerUI() and "Menu button: menu" or ("%sY: next page, now %d"):format(combat and "" or "Menu button: menu\n", page))
 	end
 	popupHint:SetShown(not combat and header:GetAttribute("wheel") == 0 and not open and (header:GetAttribute("state-popup") or "no") ~= "no")
 	ns.ShowWheel(elapsed, PageUnit())
@@ -535,7 +543,7 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function(_, event, arg)
 	if event == "ADDON_LOADED" then
 		if arg ~= ADDON then return end
-		PlaceReminder()
+		ns.PlaceReminder()
 	else
 		C_Timer.After(1, function()
 			Setup()

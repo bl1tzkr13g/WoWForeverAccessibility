@@ -8,7 +8,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
 - **Menu**: press the Menu button (three lines) outside a fight for the game's own row of buttons, bags, map, these settings and more.
 - **A selects, B closes**: in the menu, the wheels, the settings and the game's windows and popups.
 
-**Status:** version 0.12.1. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
+**Status:** version 0.12.2. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -132,7 +132,7 @@ Open them from the menu (Menu button, right, A), with `/access`, from the addon 
 - **Menu, Y, D-pad, A and B**: off gives all of them back to the game, in quest windows and popups too.
 - **D-pad action wheels**: off, the D-pad uses the game's own D-pad abilities, which only the controller screen has.
 - **Hold time to open a wheel**: from 0.2 to 2 seconds.
-- **Show what the buttons do**: the text about Menu, Y and the wheels on screen. It can be dragged.
+- **Show what the buttons do**: the text about Menu, Y and the wheels, above the D-pad on screen. It can be dragged.
 
 ## Turning it off
 
