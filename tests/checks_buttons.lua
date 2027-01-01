@@ -5,7 +5,7 @@ local function none(what) for key, action in pairs(overrides) do if key:find("PA
 local function said(text) return table.concat(printed, "\n"):find(text, 1, true) ~= nil end
 -- controller mode off: hands off, and says why. The first login shows the settings.
 fire("ADDON_LOADED", "WoWForeverAccessibility") oldAddons.OneStick = true fire("PLAYER_ENTERING_WORLD") ns.Set("wheel", false) tick(2)
-none("off") assert(said("Turn on controller mode"), "explains") assert(said("old OneStick addon"), "old copy") assert(not said("old LockedCam"), "only the old copy that's there")
+none("off") assert(said("no controller found"), "explains") assert(said("old OneStick addon"), "old copy") assert(not said("old LockedCam"), "only the old copy that's there")
 eq(WoWForeverAccessibilitySettings.shown, true, "settings") eq(WoWForeverAccessibilityReminder.shown, false, "no reminder yet")
 padUI = true tick(2) none("the settings window has the buttons")
 WoWForeverAccessibilitySettings.scripts.OnGamePadButtonDown(WoWForeverAccessibilitySettings, "PAD2") tick(0.1) eq(overrides.PADFORWARD, "CLICK WoWForeverAccessibilityMenu:toggle", "Menu taken once it closes")
@@ -145,6 +145,16 @@ ns.Set("wheel", false) tick(0.2) for _, key in ipairs(KEYS) do eq(overrides[key]
 -- turned off, in and out of combat
 ns.Set("yButton", false) tick(0.1) none("Y turned off") setCombat(true) none("nor in combat") setCombat(false) ns.Set("yButton", true) tick(0.1) assert(overrides.PAD4)
 eq(overrides.HOME, "WoWForeverAccessibilityKeySink", "camera keys untouched by all this")
-padUI = false tick(0.1) none("controller mode off later")
+-- the game's normal screen, with a controller: everything works there too
+padUI = false tick(0.1) none("no controller on the normal screen") pads = { 1 } ns.Set("wheel", true) tick(0.7)
+eq(overrides.PADRSHOULDER, "TARGETNEARESTENEMY", "RB") eq(overrides.PADLSHOULDER, "TARGETNEARESTFRIEND", "LB") eq(overrides.PAD1, "JUMP", "A") eq(overrides.PAD2, "CLICK WoWForeverAccessibilityStop:LeftButton", "B") eq(overrides.PAD3, "INTERACTTARGET", "X") eq(overrides.PADFORWARD, MENU, "Menu")
+eq(temp.GamePadEmulateCtrl, "PADDDOWN", "LB is not Ctrl") eq(WoWForeverAccessibilityCross.shown, true, "our own D-pad") eq(WoWForeverAccessibilityPad.shown, true, "its icons") eq(topBar.Left.alpha, 1, "the game's left alone")
+for _, fighting in ipairs({ false, true }) do setCombat(fighting) for w, key in ipairs(KEYS) do local before = #used press(key) eq(#used, before + 1, "press") openWheel(w, fighting) point(0, 1) eq(overrides.PAD1, W .. "a", "A sets") press("PAD1") eq(wheel(), 0, "closes") point(0, 0) press(key) eq(used[#used], (w - 1) * 3 + 1, "set") eq(overrides.PAD1, "JUMP", "A back") end end setCombat(false)
+press("PADFORWARD") eq(line("Move to an open window"), nil, "no row for the controller screen") press("PADDUP") press("PAD1") eq(last(), "FOLLOWTARGET", "the last row here") press("PADFORWARD") press("PADDDOWN") press("PAD2") eq(open(), false, "B closes the menu")
+for _, place in ipairs({ "left", "bag" }) do somethingOpen[place] = true tick(0.1) eq(overrides.PAD2, "TOGGLEGAMEMENU", "B closes " .. place) setCombat(true) eq(overrides.PAD2, "CLICK WoWForeverAccessibilityStop:LeftButton", "not in a fight") setCombat(false) somethingOpen[place] = nil tick(0.1) eq(overrides.PAD2, "CLICK WoWForeverAccessibilityStop:LeftButton", "B back") end
+popupOpen("SOMETHING", "Yes", "No") tick(1) eq(overrides.PAD1, "JUMP", "jumps at first") tick(1) press("PAD1") eq(answers[#answers], "SOMETHING Yes", "any popup") popupOpen("ADDON_ACTION_FORBIDDEN", "Disable", "Ignore") tick(4) eq(overrides.PAD1, "JUMP", "not that one") popupClose() tick(0.1)
+ns.Set("wheel", false) tick(0.2) eq(overrides.PADDUP, nil, "no wheels") eq(overrides.PAD4, nil, "no pages to turn") eq(WoWForeverAccessibilityCross.shown, false, "no cross") eq(temp.GamePadEmulateCtrl, "none", "LB is still not Ctrl")
+ns.Set("controller", false) tick(0.2) none("controller off") eq(WoWForeverAccessibilityReminder.shown, false, "no reminder") ns.Set("controller", true) tick(0.2) eq(overrides.PAD1, "JUMP", "and on")
+SlashCmdList.WFACCESS("off") tick(0.2) eq(next(overrides), nil, "off: keys") eq(temp.GamePadEnable, nil, "off: controller") eq(temp.GamePadEmulateCtrl, nil, "off: Ctrl") SlashCmdList.WFACCESS("on") pads = {} tick(0.7) none("unplugged")
 -- the whole addon off
 WoWForeverAccessibilitySettings:Hide() padUI = true tick(0.1) assert(overrides.PAD4) SlashCmdList.WFACCESS("off") tick(0.1) none("addon off, Menu included") eq(next(overrides), nil, "every key back") eq(WoWForeverAccessibilityReminder.shown, false, "no reminder") eq(padUI, true, "controller mode was the player's own") SlashCmdList.WFACCESS("on") tick(0.1) assert(overrides.PAD4)

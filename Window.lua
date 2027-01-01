@@ -13,8 +13,22 @@ local sure = false   -- "Turn the whole addon off" was pressed once
 local function Number(value, unit) return ("%g %s"):format(value, unit) end
 
 local ROWS = {
-	{ press = function() ns.TurnOnControllerMode() end,
-		text = function() return ns.ControllerUI() and "Controller mode is on" or "Turn on controller mode" end },
+	{ press = function()
+			if ns.Get("controller") and sure ~= "controller" then   -- it also stops the controller in this window
+				sure = "controller"
+				ns.RefreshWindow()
+				return
+			end
+			sure = false
+			ns.Set("controller", not ns.Get("controller"))
+			ns.RefreshWindow()
+		end,
+		text = function()
+			if not ns.Get("controller") then return "Controller: Off" end
+			return sure == "controller" and "Press again to turn the controller off" or "Controller: On"
+		end },
+	{ press = function() ns.SwitchControllerScreen() end,
+		text = function() return ns.ControllerUI() and "Controller screen: On" or "Controller screen: Off" end },
 	{ key = "enabled", label = "Lock camera behind me" },
 	{ key = "distance", label = "Distance", show = function(v) return Number(v, "yards") end },
 	{ key = "pitch", label = "Pitch (changes as you walk)", show = function(v) return Number(v, "degrees") end },
@@ -32,8 +46,8 @@ local ROWS = {
 	{ key = "reminder", label = "Show what the buttons do" },
 	{ key = "autoLoot", label = "Auto Loot" },
 	{ press = function()
-			if ns.Get("on") and not sure then   -- one stray press mustn't strand the player
-				sure = true
+			if ns.Get("on") and sure ~= "addon" then   -- one stray press mustn't strand the player
+				sure = "addon"
 				ns.RefreshWindow()
 				return
 			end
@@ -42,7 +56,7 @@ local ROWS = {
 		end,
 		text = function()
 			if not ns.Get("on") then return "Turn the addon on" end
-			return sure and "Press again to turn everything off" or "Turn the whole addon off"
+			return sure == "addon" and "Press again to turn everything off" or "Turn the whole addon off"
 		end },
 	{ label = "Reset to defaults", press = function() ns.Reset() end },
 	{ label = "Close", press = function() window:Hide() end },

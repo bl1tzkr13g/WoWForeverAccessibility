@@ -16,6 +16,7 @@ ns.DEFAULTS = {
 	turnSpeed = 1,
 	reticle = true,      -- mark who the character is facing (Reticle.lua)
 	reticleSize = 80,
+	controller = true,   -- the controller works at all
 	autoLoot = true,     -- the game's Auto Loot: one press of X takes everything
 	yButton = true,      -- Menu, Y and the D-pad are ours (Buttons.lua)
 	wheel = true,        -- the D-pad has action wheels (Wheel.lua)
@@ -149,6 +150,7 @@ end
 
 local function Wanted()
 	local w = ns.On("enabled") and WantedForCamera() or {}
+	if db.on then w.GamePadEnable = { db.controller and "1" or "0" } end
 	if ns.On("reticle") then
 		w.SoftTargetNameplateInteract = { "1" }   -- the marker hangs on the nameplate
 		w.SoftTargetInteractArc = { "1" }         -- anywhere in front, not only dead ahead
@@ -166,6 +168,10 @@ local function Wanted()
 	end
 	if ns.On("yButton") then w.instantQuestText = { "1" } end   -- Accept waits for slowly written text
 	if ns.WheelOpen() then w.GamePadStickAxisButtons = { "1" } end   -- see Wheel.lua
+	if ns.On("yButton") and ns.PlainButtons() then
+		-- On the normal screen LB and LT stand for Ctrl and Shift, and LB has a use here.
+		w.GamePadEmulateCtrl, w.GamePadEmulateShift = { "none" }, { "none" }
+	end
 	if ns.WantsHold() then ns.AddHoldSettings(w) end
 	return w
 end
@@ -286,11 +292,11 @@ local function UpdateKeys()
 end
 
 ---------------------------------------------------------------------------
--- X talks, also without the game's controller mode
+-- X talks, also without the game's controller screen
 ---------------------------------------------------------------------------
 
--- In controller mode the game itself has X talk. Outside it nothing may be set,
--- so if a controller is there and no key is, X gets the game's interact command.
+-- On the controller screen the game itself has X talk. Outside it nothing may be set,
+-- so if a controller is there and has no button for it, X gets the game's interact command.
 local INTERACT = "INTERACTTARGET"
 local xOwner = CreateFrame("Frame")
 local xHeld = false
@@ -302,11 +308,21 @@ local function HasController()
 	return ok and type(ids) == "table" and #ids > 0
 end
 
-ns.HasController = HasController
+-- The controller is there and switched on.
+function ns.ControllerWorks() return db.controller and (ns.ControllerUI() or HasController()) end
+-- It works on the game's normal screen, where the game itself gives its buttons little to do.
+function ns.PlainButtons() return ns.ControllerWorks() and not ns.ControllerUI() end
+
+local function HasPadKey(command)
+	for _, key in ipairs({ GetBindingKey(command) }) do
+		if key:find("PAD") == 1 then return true end
+	end
+	return false
+end
 
 local function UpdateX()
 	if InCombatLockdown() then return end
-	local want = db.on and not ns.ControllerUI() and not GetBindingKey(INTERACT) and HasController()
+	local want = db.on and ns.PlainButtons() and not HasPadKey(INTERACT)
 	if want == xHeld then return end
 	xHeld = want
 	if want then SetOverrideBinding(xOwner, false, "PAD3", INTERACT) else ClearOverrideBindings(xOwner) end
@@ -317,22 +333,31 @@ function ns.InteractKey()
 	return (GetBindingKey(INTERACT))
 end
 
--- The game rebuilds its whole interface for controller mode, so it needs a reload.
--- Only ever on: turned off by a stray press, there would be no menu to undo it with.
-local function SetControllerMode(on)
+-- The game's controller screen (its "Gamepad UI") is a different interface, so the
+-- change needs a reload. It is apart from the controller working at all: that's the
+-- "controller" setting, which holds the game's GamePadEnable (see Wanted). What the
+-- screen was before the addon changed it is remembered, for when the addon goes off.
+local function SetScreen(on)
 	local types = Enum.InputDeviceInterfaceType
 	pcall(C_CVar.SetCVar, "InputDeviceInterfaceStyle", tostring(on and types.Gamepad or types.Mkb))
 end
 
-function ns.TurnOnControllerMode()
-	if InCombatLockdown() or ns.ControllerUI() then return end
-	db.controllerMode = true   -- ours to turn off again
-	SetControllerMode(true)
+function ns.SwitchControllerScreen()
+	if InCombatLockdown() then
+		Print("that has to wait until you're out of combat.")
+		return
+	end
+	local now = ns.ControllerUI()
+	if db.on then
+		if db.screenBefore == nil then db.screenBefore = now
+		elseif db.screenBefore == not now then db.screenBefore = nil end   -- back to what it was
+	end
+	SetScreen(not now)
 	C_UI.Reload()
 end
 
 ---------------------------------------------------------------------------
--- Saved game settings: Auto Loot and controller mode are the only two the addon
+-- Saved game settings: Auto Loot and the controller screen are the only two the addon
 -- changes for good, so it remembers what they were
 ---------------------------------------------------------------------------
 
@@ -454,8 +479,8 @@ end
 -- The whole addon on and off
 ---------------------------------------------------------------------------
 
--- Off puts every game setting back. Controller mode goes back too if the addon
--- turned it on, which needs a reload; switching on again brings it back.
+-- Off puts every game setting back. The controller screen goes back too if the addon
+-- changed it, which needs a reload; switching on again brings the choice back.
 function ns.SetOn(on)
 	if db.on == on then return end
 	if InCombatLockdown() then
@@ -466,8 +491,13 @@ function ns.SetOn(on)
 		db.zoomBefore = GetCameraZoom()
 	end
 	db.on = on
-	local reload = db.controllerMode and ns.ControllerUI() ~= on
-	if reload then SetControllerMode(on) end
+	local now, screen = ns.ControllerUI(), nil
+	if on then screen, db.screenKept = db.screenKept, nil else screen = db.screenBefore end
+	local reload = screen ~= nil and screen ~= now
+	if reload then
+		if not on then db.screenKept = now end
+		SetScreen(screen)
+	end
 	ns.Apply()
 	if on then
 		if db.enabled then ns.Recenter() end
@@ -486,9 +516,9 @@ end
 local function PutEverythingBack()
 	ready = false
 	local ok, state = pcall(C_AddOns.GetAddOnEnableState, ADDON, UnitName("player"))
-	if ok and state == 0 and db.on and db.controllerMode then
-		SetControllerMode(false)
-		db.controllerMode = nil
+	if ok and state == 0 and db.on and db.screenBefore ~= nil then
+		SetScreen(db.screenBefore)
+		db.screenBefore = nil
 	end
 	for name in pairs(applied) do Release(name) end
 	SetActionCam(false)
@@ -523,6 +553,7 @@ local function LoadSettings()
 		end
 	end
 	db.holdStyle, db.secondButton, db.carry, db.carries = nil, nil, nil, nil   -- up to 0.8.0
+	if db.controllerMode then db.screenBefore, db.controllerMode = false, nil end   -- up to 0.11.0
 	-- Up to 0.4.0 Auto Loot was switched on without noting what it was. The game's
 	-- own default is off.
 	if db.seenButtons and not db.notesAutoLoot then
@@ -631,6 +662,11 @@ SlashCmdList.WFACCESS = function(message)
 		ns.SetOn(command == "on")
 	elseif command == "lock" then
 		WoWForeverAccessibility_ToggleLock()
+	elseif command == "controller" and (value == "on" or value == "off") then
+		ns.Set("controller", value == "on")
+		Print("controller " .. value .. ".")
+	elseif command == "screen" then
+		ns.SwitchControllerScreen()
 	elseif command == "reticle" then
 		ns.Set("reticle", not db.reticle)
 		Print(db.reticle and "reticle on." or "reticle off.")
@@ -644,6 +680,6 @@ SlashCmdList.WFACCESS = function(message)
 		ns.Set(NUMBERS[command], value)
 		Print(command .. " is now " .. db[NUMBERS[command]] .. ".")
 	else
-		Print("/access opens the settings. Also: on, off (the whole addon), lock, center, reticle, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
+		Print("/access opens the settings. Also: on, off (the whole addon), controller on, controller off, screen (the game's controller screen on or off), lock, center, reticle, reset, status, distance 15, pitch 15, shoulder 1.5, turn 1")
 	end
 end

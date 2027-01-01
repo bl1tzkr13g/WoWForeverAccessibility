@@ -344,14 +344,49 @@ end
 -- that part of it is made see-through, and what each direction does is drawn there.
 local pad, faded, padIn = nil, nil, 0
 local ORDER = { 2, 3, 4, 1 }   -- the game counts left, up, right, down
+
+-- The normal screen has no such part, so there they get a cross of their own, which
+-- can be dragged with a mouse.
+local cross
+local function Cross()
+	if not cross then
+		cross = CreateFrame("Frame", "WoWForeverAccessibilityCross", UIParent)
+		cross:SetSize(160, 160)
+		cross:SetMovable(true)
+		cross:SetClampedToScreen(true)
+		cross:EnableMouse(true)
+		cross:RegisterForDrag("LeftButton")
+		cross:SetScript("OnDragStart", cross.StartMoving)
+		cross:SetScript("OnDragStop", function()
+			cross:StopMovingOrSizing()
+			local point, _, relative, x, y = cross:GetPoint(1)
+			ns.Keep("crossPlace", { point, relative, x, y })
+		end)
+		for i, at in ipairs({ { -52, 0 }, { 0, 52 }, { 52, 0 }, { 0, -52 } }) do
+			local place = CreateFrame("Frame", nil, cross)
+			place:SetSize(48, 48)
+			place:SetPoint("CENTER", at[1], at[2])
+			cross["ActionButton" .. i] = place
+		end
+		local place = ns.Get("crossPlace") or { "BOTTOM", "BOTTOM", 430, 190 }
+		cross:SetPoint(place[1], UIParent, place[2], place[3], place[4])
+	end
+	return cross
+end
+
 local function DrawPad(elapsed, unit)
 	local bars, group = unit and unit.actionBars, nil
-	if header:GetAttribute("state-wheel") == "yes" and header:GetAttribute("state-window") ~= "off" and bars then
+	local shown = header:GetAttribute("state-wheel") == "yes" and header:GetAttribute("state-window") and header:GetAttribute("state-window") ~= "off"
+	local plain = header:GetAttribute("state-plain") == "yes"
+	if shown and plain then
+		group = Cross()
+	elseif shown and bars then
 		for _, name in ipairs({ "possessBar", "stanceBar", "topBar" }) do
 			local bar = bars[name]
 			if not group and bar and bar.Left and bar:IsVisible() then group = bar.Left end
 		end
 	end
+	if cross then cross:SetShown(group == cross) end
 	if faded and faded ~= group then
 		faded:SetAlpha(1)
 		faded = nil
