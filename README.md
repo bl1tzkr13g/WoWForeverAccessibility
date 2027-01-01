@@ -8,7 +8,7 @@ One addon for playing World of Warcraft: Forever with one stick, A, B, X, Y, LB,
 - **Menu**: press the Menu button (three lines) outside a fight for the game's own row of buttons, bags, map, these settings and more.
 - **A selects, B closes**: in the menu, the wheels, the settings and the game's windows and popups.
 
-**Status:** version 0.12.0. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
+**Status:** version 0.12.1. It loads in the game and finds what you are facing. The rest has passed simulated tests only.
 
 ## Install
 1. Close the game.
@@ -38,7 +38,7 @@ Both are at the top of the settings, and each works without the other.
 | The game's separate D-pad abilities | Not available | With the wheels off |
 | "My target's options" and "Move to an open window" in the menu | Not available | Work |
 
-With the controller screen off, the four D-pad actions show in a cross of icons that can be dragged with a mouse.
+With either one, the four D-pad actions show on a D-pad at the left of the screen, which can be dragged with a mouse.
 
 ## What each button does
 
@@ -66,7 +66,7 @@ The 12 places of the normal action bar, 1 2 3 4 5 6 7 8 9 0 - =, are split betwe
 | Down | 7, 8, 9 |
 | Left | 0, -, = |
 
-Each direction carries one of its three actions, and its icon shows on screen. To begin with that's the first of the three.
+Each direction carries one of its three actions, and its icon shows on the matching arm of a D-pad on screen. To begin with that's the first of the three.
 
 - **Press** a direction to use its action. It is used when you let go of the button.
 - **Hold** it to open its wheel. The wheel stays open after you let go, and the stick stops moving you.
