@@ -142,6 +142,10 @@ popupOpen("ADDON_ACTION_FORBIDDEN", "Disable", "Ignore") tick(4) eq(overrides.PA
 -- everything off, and the wheels alone
 press("PADDUP", 0.8) SlashCmdList.WFACCESS("off") tick(0.2) eq(wheel(), 0, "addon off closes it") eq(catcher.shown, false, "stick back") for _, setting in ipairs({ "GamePadEmulateAlt", "GamePadEmulateShift", "GamePadEmulateCtrl", "GamePadEmulateTapWindowMs", "GamePadStickAxisButtons" }) do eq(temp[setting], nil, "off puts back " .. setting) end eq(next(overrides), nil, "keys back") eq(topBar.Left.alpha, 1, "the game's icons back") eq(WoWForeverAccessibilityPad.shown, false, "ours gone") SlashCmdList.WFACCESS("on") tick(0.2)
 ns.Set("wheel", false) tick(0.2) for _, key in ipairs(KEYS) do eq(overrides[key], nil, "wheels off: " .. key) end eq(overrides.PADFORWARD, MENU, "Y stays") eq(temp.GamePadEmulateAlt, nil, "setting back") eq(topBar.Left.alpha, 1, "the game's icons")
+-- the LT, RT and LT+RT groups
+local unit = GamepadMainActionBarFrame.PageUnit
+local function triggers(alpha, what) tick(0.1) for _, name in ipairs({ "LeftCenteredAnchor", "RightCenteredAnchor", "BottomCenteredAnchor" }) do eq(unit[name]:GetAlpha(), alpha, name .. " " .. what) end end
+triggers(0, "hidden") ns.Set("triggers", true) triggers(1, "setting") ns.Set("triggers", false) setCombat(true) triggers(0, "in a fight") setCombat(false) SlashCmdList.WFACCESS("off") triggers(1, "addon off") SlashCmdList.WFACCESS("on") triggers(0, "on again")
 -- turned off, in and out of combat
 ns.Set("yButton", false) tick(0.1) none("Y turned off") setCombat(true) none("nor in combat") setCombat(false) ns.Set("yButton", true) tick(0.1) assert(overrides.PAD4)
 eq(overrides.HOME, "WoWForeverAccessibilityKeySink", "camera keys untouched by all this")

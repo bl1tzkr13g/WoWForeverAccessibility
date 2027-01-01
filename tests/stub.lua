@@ -67,6 +67,7 @@ function M:IsShown() return self.shown end
 function M:SetParent(p) self.parent = p end
 function M:SetColorTexture(r, g, b) self.color = { r, g, b } end
 function M:SetAlpha(a) self.alpha = a end
+function M:GetAlpha() return self.alpha or 1 end
 function M:SetEnabled(v) self.disabled = not v end
 function M:IsEnabled() return not self.disabled end
 function M:GetText() return self.text end
@@ -144,7 +145,7 @@ inspect.scripts.OnClick = function() ran[#ran + 1] = "inspect" end
 topBar = { IsVisible = function() return true end, Right = { ActionButton2 = inspect }, Left = CreateFrame() }
 for i = 1, 4 do topBar.Left["ActionButton" .. i] = CreateFrame() end
 GamepadMainActionBarFrame = { PageUnit = { PageTracker = { ChangePageButton = change }, GetCurrentPage = function() return page end,
-	actionBars = { topBar = topBar } } }
+	LeftCenteredAnchor = CreateFrame(), RightCenteredAnchor = CreateFrame(), BottomCenteredAnchor = CreateFrame(), actionBars = { topBar = topBar } } }
 actions, barPage, form, vehicle = {}, 1, false, false
 C_ActionBar = { GetActionBarPage = function() return barPage end, HasBonusActionBar = function() return form end, GetBonusBarIndex = function() return 7 end,
 	HasVehicleActionBar = function() return vehicle end, GetVehicleBarIndex = function() return 16 end, HasOverrideActionBar = no, HasTempShapeshiftActionBar = no,

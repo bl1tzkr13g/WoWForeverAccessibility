@@ -259,6 +259,17 @@ local function UpdateRows()
 	if header:GetAttribute("left") ~= leftRows then header:SetAttribute("left", leftRows) end
 end
 
+-- The LT, RT and LT+RT groups of the game's bar can't be used without triggers. They're
+-- made see-through by what they hang on, which the game itself never fades. What's in
+-- them stays there.
+local function UpdateTriggers()
+	local unit, alpha = PageUnit(), (not ns.Get("on") or ns.Get("triggers")) and 1 or 0
+	for _, name in ipairs({ "LeftCenteredAnchor", "RightCenteredAnchor", "BottomCenteredAnchor" }) do
+		local group = unit and unit[name]
+		if group and group:GetAlpha() ~= alpha then group:SetAlpha(alpha) end
+	end
+end
+
 -- The screen can also be switched in the game's own options, so this is looked at
 -- again and again. Out of combat.
 local function UpdateScreen()
@@ -595,6 +606,7 @@ events:SetScript("OnUpdate", function(_, elapsed)
 		CloseAfterPress()
 		UpdatePopup(elapsed)
 	end
+	UpdateTriggers()
 	Show(elapsed)
 end)
 

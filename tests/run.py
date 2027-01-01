@@ -61,6 +61,7 @@ if len(sys.argv) > 2:
     for name in set(re.findall(r"\bQuest(?:Frame|Detail|Reward|Progress|Greeting)\w*(?:Button|Panel|ScrollFrame)\b", src["Quest.lua"])):
         assert name in quest, name
     page = (ui / "Blizzard_GamepadActionBars/PageUnit.lua").read_text()
+    for name in ("LeftCenteredAnchor", "RightCenteredAnchor", "BottomCenteredAnchor"): assert f"pageUnit.{name}.Bar" in page and name in src["Buttons.lua"]
     assert 'SetParentKey("ChangePageButton")' in page and "PageUnitMixin:GetCurrentPage()" in page
     assert "PageUnit.actionBars.topBar.Right.ActionButton2" in (ui / "Blizzard_GamepadActionBars/MainActionBarFrame.lua").read_text()
     assert "InputBindingManager:IsOnlyCoreBindingSetActive()" in (ui / "Blizzard_GamepadSharedUtility/InputBindingStack/InputBindingManager.lua").read_text()

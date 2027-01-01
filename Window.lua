@@ -4,7 +4,7 @@
 -- controller's targeting on this client.
 local _, ns = ...
 
-local ROW_HEIGHT, WIDTH = 34, 520
+local ROW_HEIGHT, WIDTH = 32, 520
 local window, rows, selected
 local held, heldFor   -- the D-pad direction held down, and for how long until it repeats
 
@@ -43,6 +43,7 @@ local ROWS = {
 	{ key = "yButton", label = "Menu, Y, D-pad, A and B" },
 	{ key = "wheel", label = "D-pad action wheels" },
 	{ key = "holdTime", label = "Hold time to open a wheel", show = function(v) return ("%.1f seconds"):format(v) end },
+	{ key = "triggers", label = "Show LT and RT buttons" },
 	{ key = "reminder", label = "Show what the buttons do" },
 	{ key = "autoLoot", label = "Auto Loot" },
 	{ press = function()
@@ -102,7 +103,7 @@ end
 
 local function MakeButton(row, text, x, width, onClick)
 	local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-	button:SetSize(width, 32)
+	button:SetSize(width, 30)
 	button:SetPoint("LEFT", x, 0)
 	button:SetText(text)
 	button:SetScript("OnClick", onClick)

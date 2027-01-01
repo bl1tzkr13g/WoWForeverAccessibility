@@ -21,6 +21,7 @@ ns.DEFAULTS = {
 	yButton = true,      -- Menu, Y and the D-pad are ours (Buttons.lua)
 	wheel = true,        -- the D-pad has action wheels (Wheel.lua)
 	holdTime = 0.5,      -- seconds until a press is a hold, which opens the wheel
+	triggers = false,    -- show the LT, RT and LT+RT groups of the game's controller bar
 	reminder = true,     -- the text on screen that says what the buttons do
 }
 ns.LIMITS = {
